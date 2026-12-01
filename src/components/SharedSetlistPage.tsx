@@ -2,22 +2,31 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { FileMusic, Play, SkipBack, SkipForward } from 'lucide-react'
 import type { SharedSetlist, SharedSetlistMaterials } from '../../shared/setlist-share'
 import { api, LIBRARY_REQUEST_TIMEOUT_MS } from '../lib/api'
+import { LibrarySelect } from './LibrarySelect'
+import { StudyDialog } from './StudyDialog'
 import '../styles/shared-setlist.css'
 
 const shareToken = new URLSearchParams(window.location.hash.slice(1)).get('acesso')
 const shareHeaders = { Authorization: `Bearer ${shareToken ?? ''}` }
 const ScorePdf = lazy(() => import('./ScorePdf').then((module) => ({ default: module.ScorePdf })))
+type Track = SharedSetlist['tracks'][number]
 
-function TrackMaterials({ track }: { track: SharedSetlist['tracks'][number] }) {
+function TrackMaterials({
+  track,
+  guided,
+  onGuidedChange,
+}: {
+  track: Track
+  guided: boolean
+  onGuidedChange: (guided: boolean) => void
+}) {
   const [materials, setMaterials] = useState<SharedSetlistMaterials | null>(null)
-  const [opened, setOpened] = useState(!track.playback && Boolean(track.guided))
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [selectedScore, setSelectedScore] = useState(0)
   const loadError = useCallback(() => setFailed(true), [])
 
   useEffect(() => {
-    if (!opened) return
     const controller = new AbortController()
     api<SharedSetlistMaterials>(
       `/shared-setlist/tracks/${track.id}/materials`,
@@ -31,116 +40,118 @@ function TrackMaterials({ track }: { track: SharedSetlist['tracks'][number] }) {
         if (!controller.signal.aborted) loadError()
       })
     return () => controller.abort()
-  }, [loadError, opened, retry, track.id])
+  }, [loadError, retry, track.id])
 
   const score = materials?.scores[selectedScore]
   return (
-    <div className={opened ? 'shared-setlist-score' : undefined}>
-      <button
-        className="shared-setlist-material-button"
-        type="button"
-        aria-expanded={opened}
-        onClick={(event) => {
-          const player = event.currentTarget.closest('.shared-setlist-player')
-          setFailed(false)
-          setOpened(!opened)
-          if (!opened && player) {
-            requestAnimationFrame(() =>
-              player.scrollIntoView({ block: 'start', behavior: 'instant' }),
-            )
-          }
-        }}
-      >
-        <FileMusic size={18} aria-hidden="true" />
-        {opened ? 'Fechar partitura' : track.scores ? 'Ver partitura' : 'Ver partitura guiada'}
-      </button>
-      {opened &&
-        (failed ? (
-          <div className="shared-setlist-error">
-            <p role="alert">Não foi possível abrir este material.</p>
-            <button
-              type="button"
-              onClick={() => {
-                setFailed(false)
-                setMaterials(null)
-                setRetry((value) => value + 1)
-              }}
-            >
-              Tentar novamente
-            </button>
-          </div>
-        ) : materials ? (
-          <>
-            {materials.scores.length > 1 && (
-              <label className="shared-setlist-material-picker">
-                Partitura
-                <select
-                  value={selectedScore}
-                  onChange={(event) => setSelectedScore(Number(event.target.value))}
-                >
-                  {materials.scores.map((item, index) => (
-                    <option value={index} key={item.url}>
-                      {item.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {score &&
-              (score.format === 'png' ? (
-                <img
-                  className="shared-setlist-sheet-image"
-                  src={score.url}
-                  alt={score.title}
-                  onError={loadError}
-                />
-              ) : (
-                <Suspense fallback={<p role="status">Preparando partitura…</p>}>
-                  <ScorePdf
-                    key={score.url}
-                    url={score.url}
-                    title={score.title}
-                    onError={loadError}
-                  />
-                </Suspense>
-              ))}
-            {materials.guided && (
+    <div className="repertoire-score">
+      {failed ? (
+        <div className="repertoire-media shared-setlist-error">
+          <p role="alert">Não foi possível abrir este material.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setFailed(false)
+              setMaterials(null)
+              setRetry((value) => value + 1)
+            }}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : materials ? (
+        <>
+          {materials.scores.length + Number(Boolean(materials.guided)) > 1 && (
+            <div className="repertoire-media-heading">
+              <LibrarySelect
+                label="Escolher partitura"
+                value={guided ? 'guided' : String(selectedScore)}
+                onChange={(event) => {
+                  const picked = event.target.value
+                  setFailed(false)
+                  onGuidedChange(picked === 'guided')
+                  if (picked !== 'guided') setSelectedScore(Number(picked))
+                }}
+              >
+                {materials.scores.map((item, index) => (
+                  <option value={index} key={item.url}>
+                    {item.title}
+                  </option>
+                ))}
+                {materials.guided && <option value="guided">Partitura guiada</option>}
+              </LibrarySelect>
+            </div>
+          )}
+          <div className="repertoire-media">
+            {guided && materials.guided ? (
               <video
                 className="shared-setlist-guided"
                 src={materials.guided}
                 controls
+                autoPlay
                 playsInline
                 preload="metadata"
                 aria-label={`Partitura guiada de ${track.title}`}
                 onError={loadError}
               />
-            )}
-          </>
-        ) : (
-          <p role="status">Carregando partitura…</p>
-        ))}
+            ) : score?.format === 'png' ? (
+              <div className="repertoire-image" key={score.url}>
+                <img src={score.url} alt={score.title} onError={loadError} />
+              </div>
+            ) : score ? (
+              <Suspense
+                fallback={
+                  <p className="repertoire-loading" role="status">
+                    Preparando partitura…
+                  </p>
+                }
+              >
+                <ScorePdf key={score.url} url={score.url} title={score.title} onError={loadError} />
+              </Suspense>
+            ) : null}
+          </div>
+        </>
+      ) : (
+        <p className="repertoire-loading" role="status">
+          Carregando partitura…
+        </p>
+      )}
     </div>
   )
 }
 
-function hasMaterials(track: SharedSetlist['tracks'][number]) {
+function hasMaterials(track: Track) {
   return Boolean(track.playback || track.scores || track.guided)
 }
 
+type PlaybackRequest = { trackId: string; attempt: number; url: string | null }
+
 function TrackPlayer({
   track,
+  enabled,
   onEnded,
 }: {
-  track: SharedSetlist['tracks'][number]
+  track: Track
+  enabled: boolean
   onEnded: () => void
 }) {
   const audio = useRef<HTMLAudioElement>(null)
-  const [url, setUrl] = useState(track.playback?.kind === 'reference' ? track.playback.path : '')
-  const [failed, setFailed] = useState(false)
-  const [retry, setRetry] = useState(0)
+  const [request, setRequest] = useState<PlaybackRequest | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
+  const playback = enabled ? track.playback : null
+  const current = request?.trackId === track.id && request.attempt === attempt ? request : null
+  const url =
+    playback?.kind === 'reference'
+      ? playback.path
+      : playback?.kind === 'library'
+        ? current?.url
+        : null
+  const failed = current?.url === null || (url && url === failedUrl)
 
   useEffect(() => {
-    if (track.playback?.kind !== 'library') return
+    if (playback?.kind !== 'library') return
     const controller = new AbortController()
     api<{ url: string }>(
       `/shared-setlist/tracks/${track.id}`,
@@ -148,75 +159,152 @@ function TrackPlayer({
       LIBRARY_REQUEST_TIMEOUT_MS,
     )
       .then((response) => {
-        if (!controller.signal.aborted) setUrl(response.url)
+        if (!controller.signal.aborted)
+          setRequest({ trackId: track.id, attempt, url: response.url })
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailed(true)
+        if (!controller.signal.aborted) setRequest({ trackId: track.id, attempt, url: null })
       })
     return () => controller.abort()
-  }, [retry, track])
+  }, [attempt, playback?.kind, track.id])
 
   useEffect(() => {
-    if (url) void audio.current?.play().catch(() => {})
-  }, [url])
+    const player = audio.current
+    if (!player || !url || failed) return
+    let active = true
+    player.src = url
+    void player.play().catch((error: unknown) => {
+      if (active && error instanceof DOMException && error.name === 'NotAllowedError') {
+        setBlockedUrl(url)
+      }
+    })
+    return () => {
+      active = false
+      player.pause()
+      player.removeAttribute('src')
+      player.load()
+    }
+  }, [attempt, failed, track.id, url])
 
-  if (track.playback?.kind === 'video') {
-    const { videoId } = track.playback
-    return (
-      <>
-        <iframe
-          className="shared-setlist-video"
-          title={track.title}
-          src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`}
-          referrerPolicy="strict-origin-when-cross-origin"
-          allow="autoplay; encrypted-media; picture-in-picture"
-          allowFullScreen
-        />
-        <a
-          className="shared-setlist-external"
-          href={`https://www.youtube.com/watch?v=${videoId}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Ver referência no YouTube
-        </a>
-      </>
-    )
-  }
+  return (
+    <div className="repertoire-media shared-setlist-playback" hidden={!playback}>
+      <audio
+        ref={audio}
+        controls
+        hidden={!url || Boolean(failed)}
+        preload="metadata"
+        controlsList="nodownload"
+        aria-label={track.title}
+        onEnded={onEnded}
+        onPlay={() => setBlockedUrl(null)}
+        onError={() => {
+          if (url && audio.current?.hasAttribute('src')) setFailedUrl(url)
+        }}
+      />
+      {playback?.kind === 'video' ? (
+        <>
+          <iframe
+            className="shared-setlist-video"
+            title={track.title}
+            src={`https://www.youtube-nocookie.com/embed/${playback.videoId}?autoplay=1&rel=0`}
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowFullScreen
+          />
+          <a
+            className="shared-setlist-external"
+            href={`https://www.youtube.com/watch?v=${playback.videoId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Ver referência no YouTube
+          </a>
+        </>
+      ) : playback && failed ? (
+        <div className="shared-setlist-error">
+          <p role="alert">Não foi possível tocar esta faixa.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setFailedUrl(null)
+              setBlockedUrl(null)
+              setAttempt((value) => value + 1)
+            }}
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ) : playback && !url ? (
+        <p className="repertoire-loading" role="status">
+          Carregando faixa…
+        </p>
+      ) : url && blockedUrl === url ? (
+        <p className="repertoire-media-notice">Toque em reproduzir para iniciar o áudio.</p>
+      ) : null}
+    </div>
+  )
+}
 
-  if (failed) {
-    return (
-      <div className="shared-setlist-error">
-        <p role="alert">Não foi possível tocar esta faixa.</p>
-        <button
-          type="button"
-          onClick={() => {
-            setFailed(false)
-            if (track.playback?.kind === 'library') setUrl('')
-            setRetry((value) => value + 1)
-          }}
-        >
-          Tentar novamente
-        </button>
+function SharedTrackWorkspace({
+  track,
+  previous,
+  next,
+  onSelect,
+  onClose,
+}: {
+  track: Track
+  previous: number
+  next: number
+  onSelect: (index: number) => void
+  onClose: () => void
+}) {
+  const [guidedTrack, setGuidedTrack] = useState<string | null>(null)
+  const guided = Boolean(track.guided && (!track.scores || guidedTrack === track.id))
+
+  return (
+    <StudyDialog
+      title={track.title}
+      label={`Materiais de ${track.title}`}
+      closeLabel="Fechar materiais"
+      onClose={onClose}
+    >
+      <div className="repertoire-study-body">
+        {track.scores || track.guided ? (
+          <TrackMaterials
+            key={track.id}
+            track={track}
+            guided={guided}
+            onGuidedChange={(chosen) => setGuidedTrack(chosen ? track.id : null)}
+          />
+        ) : (
+          <div className="repertoire-audio-only">
+            <h3>{track.title}</h3>
+            <p>Ouça o acompanhamento no player abaixo.</p>
+          </div>
+        )}
       </div>
-    )
-  }
-
-  return url ? (
-    <audio
-      key={retry}
-      ref={audio}
-      src={url}
-      controls
-      autoPlay
-      preload="metadata"
-      controlsList="nodownload"
-      aria-label={track.title}
-      onEnded={onEnded}
-      onError={() => setFailed(true)}
-    />
-  ) : (
-    <p role="status">Carregando faixa…</p>
+      <footer
+        className="repertoire-study-player shared-setlist-study-player"
+        aria-label="Player da playlist"
+      >
+        <div className="shared-setlist-transport">
+          <button type="button" disabled={previous === -1} onClick={() => onSelect(previous)}>
+            <SkipBack size={17} aria-hidden="true" /> Anterior
+          </button>
+          <strong aria-live="polite">{track.title}</strong>
+          <button type="button" disabled={next === -1} onClick={() => onSelect(next)}>
+            Próxima <SkipForward size={17} aria-hidden="true" />
+          </button>
+        </div>
+        <TrackPlayer
+          track={track}
+          enabled={!guided}
+          onEnded={() => {
+            if (next !== -1) onSelect(next)
+          }}
+        />
+      </footer>
+    </StudyDialog>
   )
 }
 
@@ -280,40 +368,13 @@ export function SharedSetlistPage() {
       ) : playlist ? (
         <>
           {track && (
-            <section
-              className="shared-setlist-player"
-              aria-label="Player da playlist"
-              onPlayCapture={(event) => {
-                if (!(event.target instanceof HTMLMediaElement)) return
-                for (const media of event.currentTarget.querySelectorAll('audio, video')) {
-                  if (media instanceof HTMLMediaElement && media !== event.target) media.pause()
-                }
-              }}
-            >
-              <h2>{track.title}</h2>
-              {track.playback && (
-                <TrackPlayer
-                  key={track.id}
-                  track={track}
-                  onEnded={() => {
-                    if (next !== -1) setSelected(next)
-                  }}
-                />
-              )}
-              <div className="shared-setlist-transport">
-                <button
-                  type="button"
-                  disabled={previous === -1}
-                  onClick={() => setSelected(previous)}
-                >
-                  <SkipBack size={17} aria-hidden="true" /> Anterior
-                </button>
-                <button type="button" disabled={next === -1} onClick={() => setSelected(next)}>
-                  Próxima <SkipForward size={17} aria-hidden="true" />
-                </button>
-              </div>
-              {(track.scores || track.guided) && <TrackMaterials key={track.id} track={track} />}
-            </section>
+            <SharedTrackWorkspace
+              track={track}
+              previous={previous}
+              next={next}
+              onSelect={setSelected}
+              onClose={() => setSelected(null)}
+            />
           )}
           <ol className="shared-setlist-tracks">
             {playlist.tracks.map((item, index) => (

@@ -55,8 +55,7 @@ body:has(.shared-setlist-page) {
 }
 
 .shared-setlist-number,
-.shared-setlist-tracks svg,
-.shared-setlist-external {
+.shared-setlist-tracks svg {
   color: var(--playlist-accent);
 }
 
@@ -74,31 +73,9 @@ body:has(.shared-setlist-page) {
   grid-column: 4;
 }
 
-.shared-setlist-player {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 0.9rem;
-  margin-block-end: 1rem;
-  border: 1px solid #774f3c;
-  border-radius: 11px;
-  background: #2d201d;
-}
-
-.shared-setlist-player h2 {
-  margin-block-end: 0.55rem;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.shared-setlist-player audio {
-  display: block;
-  width: 100%;
-}
-
 .shared-setlist-video {
   width: 100%;
-  max-height: 34dvh;
+  max-height: 21dvh;
   aspect-ratio: 16 / 9;
   background: #100c0e;
 }
@@ -106,79 +83,58 @@ body:has(.shared-setlist-page) {
 .shared-setlist-external {
   display: inline-block;
   padding-block: 0.4rem;
+  color: #9a3412;
   text-decoration: underline;
 }
 
-.shared-setlist-error button,
+.shared-setlist-error button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  text-decoration: underline;
+}
+
+.shared-setlist-study-player .shared-setlist-error,
+.repertoire-study-body .shared-setlist-error {
+  padding: 0.6rem;
+}
+
+.shared-setlist-study-player audio:not([hidden]) {
+  display: block;
+  width: 100%;
+}
+
+.shared-setlist-playback[hidden],
+.shared-setlist-playback audio[hidden] {
+  display: none;
+}
+
 .shared-setlist-transport button {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   min-height: 40px;
-  color: var(--playlist-accent);
+  color: #9a3412;
 }
 
 .shared-setlist-transport {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.shared-setlist-player:has(.shared-setlist-score) {
-  position: static;
-}
-
-.shared-setlist-material-button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 42px;
-  gap: 0.45rem;
-  color: var(--playlist-accent);
-}
-
-.shared-setlist-material-picker {
   display: grid;
-  gap: 0.3rem;
-  margin-block: 0.5rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding-bottom: 0.25rem;
 }
 
-.shared-setlist-material-picker select {
-  color: inherit;
-  background: #21191a;
-  padding: 0.45rem;
-  border: 1px solid #774f3c;
-  border-radius: 6px;
+.shared-setlist-transport strong {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.shared-setlist-sheet-image,
 .shared-setlist-guided {
-  display: block;
   width: 100%;
-  height: auto;
-  margin-block: 0.5rem;
-}
-
-.shared-setlist-score .repertoire-pdf {
-  height: clamp(360px, 67dvh, 850px);
-}
-
-.shared-setlist-score .repertoire-pdf canvas {
-  display: block;
-  margin-inline: auto;
-}
-
-.shared-setlist-score .repertoire-page-navigation {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  margin-block: 0.45rem;
-}
-
-.shared-setlist-score .repertoire-page-navigation button {
-  display: grid;
-  place-items: center;
-  min-width: 40px;
-  min-height: 40px;
-  color: var(--playlist-accent);
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
