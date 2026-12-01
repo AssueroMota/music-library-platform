@@ -123,3 +123,62 @@ body:has(.shared-setlist-page) {
   justify-content: space-between;
   gap: 1rem;
 }
+
+.shared-setlist-player:has(.shared-setlist-score) {
+  position: static;
+}
+
+.shared-setlist-material-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  gap: 0.45rem;
+  color: var(--playlist-accent);
+}
+
+.shared-setlist-material-picker {
+  display: grid;
+  gap: 0.3rem;
+  margin-block: 0.5rem;
+}
+
+.shared-setlist-material-picker select {
+  color: inherit;
+  background: #21191a;
+  padding: 0.45rem;
+  border: 1px solid #774f3c;
+  border-radius: 6px;
+}
+
+.shared-setlist-sheet-image,
+.shared-setlist-guided {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 0.5rem;
+}
+
+.shared-setlist-score .repertoire-pdf {
+  height: clamp(360px, 67dvh, 850px);
+}
+
+.shared-setlist-score .repertoire-pdf canvas {
+  display: block;
+  margin-inline: auto;
+}
+
+.shared-setlist-score .repertoire-page-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-block: 0.45rem;
+}
+
+.shared-setlist-score .repertoire-page-navigation button {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  color: var(--playlist-accent);
+}

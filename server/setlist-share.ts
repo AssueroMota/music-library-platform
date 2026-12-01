@@ -5,9 +5,11 @@ import { setlistSongId } from '../shared/custom-setlists.js'
 import type { SetlistPlayback } from '../shared/setlist-share.js'
 import { serializeSetlist } from './custom-setlists.js'
 import { librarySnapshot } from './library-queries.js'
+import type { Providers } from './providers.js'
 import { AppError, hashToken } from './security.js'
 
 const tokenPattern = /^([a-f0-9-]{36})\.(\d{10})\.([a-zA-Z0-9_-]{43})$/
+const snapshotTokenPattern = /^s2\.([a-f0-9-]{36})\.(\d{10})\.([a-zA-Z0-9_-]{43})$/
 const referenceTracks = new Map<string, SetlistPlayback>([
   [
     setlistSongId({ title: 'I See The Light', artist: 'Disney Music', instrument: 'violin' }),
@@ -23,11 +25,53 @@ const referenceTracks = new Map<string, SetlistPlayback>([
   ],
 ])
 
-function signature(payload: string, key: string) {
+function signature(payload: string, key: string, version: 'v1' | 'v2' = 'v1') {
   return createHmac('sha256', Buffer.from(key, 'hex'))
-    .update('music-library:setlist-share:v1\0')
+    .update(`music-library:setlist-share:${version}\0`)
     .update(payload)
     .digest('base64url')
+}
+
+const storageKey = z.string().min(1).max(550)
+export const shareSnapshotSchema = z.object({
+  title: z.string().min(1).max(100),
+  tracks: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(300),
+        artist: z.string().max(300),
+        audio: storageKey.nullable(),
+        reference: z
+          .union([
+            z.object({
+              kind: z.literal('reference'),
+              path: z.string().regex(/^\/audio\/[a-z0-9-]+\.mp3$/),
+            }),
+            z.object({
+              kind: z.literal('video'),
+              videoId: z.string().regex(/^[a-zA-Z0-9_-]{11}$/),
+            }),
+          ])
+          .nullable(),
+        scores: z
+          .array(
+            z.object({ title: z.string().max(300), storageKey, format: z.enum(['pdf', 'png']) }),
+          )
+          .max(16),
+        guided: storageKey.nullable(),
+      }),
+    )
+    .min(1)
+    .max(200),
+})
+
+export function shareSnapshotKey(id: string) {
+  return `setlist-shares/${z.uuid().parse(id)}/playlist.json`
+}
+
+export function createSnapshotShareToken(id: string, expiresAt: Date, key: string) {
+  const payload = `${z.uuid().parse(id)}.${Math.floor(expiresAt.getTime() / 1000)}`
+  return `s2.${payload}.${signature(payload, key, 'v2')}`
 }
 
 export function createSetlistShareToken(id: string, expiresAt: Date, key: string) {
@@ -39,17 +83,46 @@ export function shareUnavailable() {
   return new AppError(404, 'SETLIST_SHARE_UNAVAILABLE', 'Este link não está disponível ou expirou.')
 }
 
-export async function sharedSetlist(db: PrismaClient, header: string | undefined, key: string) {
+export async function sharedSetlist(
+  db: PrismaClient,
+  providers: Pick<Providers, 'signedView'>,
+  header: string | undefined,
+  key: string,
+) {
   const token = header?.startsWith('Bearer ') ? header.slice(7) : ''
-  const match = tokenPattern.exec(token)
+  const snapshotMatch = snapshotTokenPattern.exec(token)
+  const match = snapshotMatch ?? tokenPattern.exec(token)
   if (!match) throw shareUnavailable()
   const [, id, seconds, provided] = match
-  const expected = signature(`${id}.${seconds}`, key)
+  const expected = signature(`${id}.${seconds}`, key, snapshotMatch ? 'v2' : 'v1')
   if (
     !timingSafeEqual(Buffer.from(expected), Buffer.from(provided)) ||
     Number(seconds) * 1000 <= Date.now()
   )
     throw shareUnavailable()
+
+  if (snapshotMatch) {
+    try {
+      const url = await providers.signedView(shareSnapshotKey(id))
+      const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
+      if (!response.ok) throw shareUnavailable()
+      const snapshot = shareSnapshotSchema.parse(await response.json())
+      return {
+        title: snapshot.title,
+        tracks: snapshot.tracks.map((song, index) => ({
+          id: hashToken(`${id}:${index}`),
+          title: song.title,
+          artist: song.artist,
+          playback: song.audio ? ({ kind: 'library' } as const) : song.reference,
+          storageKey: song.audio ?? undefined,
+          scoreFiles: song.scores,
+          guidedFile: song.guided,
+        })),
+      }
+    } catch {
+      throw shareUnavailable()
+    }
+  }
 
   const record = await db.customSetlist.findUnique({ where: { id } })
   if (!record || record.status !== 'ready') throw shareUnavailable()
@@ -80,6 +153,8 @@ export async function sharedSetlist(db: PrismaClient, header: string | undefined
         artist: song.artist,
         playback,
         storageKey,
+        scoreFiles: [],
+        guidedFile: null,
       }
     }),
   }

@@ -1,11 +1,125 @@
-import { useEffect, useRef, useState } from 'react'
-import { Play, SkipBack, SkipForward } from 'lucide-react'
-import type { SharedSetlist } from '../../shared/setlist-share'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { FileMusic, Play, SkipBack, SkipForward } from 'lucide-react'
+import type { SharedSetlist, SharedSetlistMaterials } from '../../shared/setlist-share'
 import { api, LIBRARY_REQUEST_TIMEOUT_MS } from '../lib/api'
 import '../styles/shared-setlist.css'
 
 const shareToken = new URLSearchParams(window.location.hash.slice(1)).get('acesso')
 const shareHeaders = { Authorization: `Bearer ${shareToken ?? ''}` }
+const ScorePdf = lazy(() => import('./ScorePdf').then((module) => ({ default: module.ScorePdf })))
+
+function TrackMaterials({ track }: { track: SharedSetlist['tracks'][number] }) {
+  const [materials, setMaterials] = useState<SharedSetlistMaterials | null>(null)
+  const [opened, setOpened] = useState(!track.playback && Boolean(track.guided))
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const [selectedScore, setSelectedScore] = useState(0)
+  const loadError = useCallback(() => setFailed(true), [])
+
+  useEffect(() => {
+    if (!opened) return
+    const controller = new AbortController()
+    api<SharedSetlistMaterials>(
+      `/shared-setlist/tracks/${track.id}/materials`,
+      { headers: shareHeaders, signal: controller.signal },
+      LIBRARY_REQUEST_TIMEOUT_MS,
+    )
+      .then((result) => {
+        if (!controller.signal.aborted) setMaterials(result)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) loadError()
+      })
+    return () => controller.abort()
+  }, [loadError, opened, retry, track.id])
+
+  const score = materials?.scores[selectedScore]
+  return (
+    <div className={opened ? 'shared-setlist-score' : undefined}>
+      <button
+        className="shared-setlist-material-button"
+        type="button"
+        aria-expanded={opened}
+        onClick={() => {
+          setFailed(false)
+          setOpened(!opened)
+        }}
+      >
+        <FileMusic size={18} aria-hidden="true" />
+        {opened ? 'Fechar partitura' : track.scores ? 'Ver partitura' : 'Ver partitura guiada'}
+      </button>
+      {opened &&
+        (failed ? (
+          <div className="shared-setlist-error">
+            <p role="alert">Não foi possível abrir este material.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setFailed(false)
+                setMaterials(null)
+                setRetry((value) => value + 1)
+              }}
+            >
+              Tentar novamente
+            </button>
+          </div>
+        ) : materials ? (
+          <>
+            {materials.scores.length > 1 && (
+              <label className="shared-setlist-material-picker">
+                Partitura
+                <select
+                  value={selectedScore}
+                  onChange={(event) => setSelectedScore(Number(event.target.value))}
+                >
+                  {materials.scores.map((item, index) => (
+                    <option value={index} key={item.url}>
+                      {item.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {score &&
+              (score.format === 'png' ? (
+                <img
+                  className="shared-setlist-sheet-image"
+                  src={score.url}
+                  alt={score.title}
+                  onError={loadError}
+                />
+              ) : (
+                <Suspense fallback={<p role="status">Preparando partitura…</p>}>
+                  <ScorePdf
+                    key={score.url}
+                    url={score.url}
+                    title={score.title}
+                    onError={loadError}
+                  />
+                </Suspense>
+              ))}
+            {materials.guided && (
+              <video
+                className="shared-setlist-guided"
+                src={materials.guided}
+                controls
+                playsInline
+                preload="metadata"
+                aria-label={`Partitura guiada de ${track.title}`}
+                onError={loadError}
+              />
+            )}
+          </>
+        ) : (
+          <p role="status">Carregando partitura…</p>
+        ))}
+    </div>
+  )
+}
+
+function hasMaterials(track: SharedSetlist['tracks'][number]) {
+  return Boolean(track.playback || track.scores || track.guided)
+}
 
 function TrackPlayer({
   track,
@@ -126,14 +240,12 @@ export function SharedSetlistPage() {
   const previous =
     selected === null
       ? -1
-      : (playlist?.tracks.findLastIndex(
-          (item, index) => index < selected && Boolean(item.playback),
-        ) ?? -1)
+      : (playlist?.tracks.findLastIndex((item, index) => index < selected && hasMaterials(item)) ??
+        -1)
   const next =
     selected === null
       ? -1
-      : (playlist?.tracks.findIndex((item, index) => index > selected && Boolean(item.playback)) ??
-        -1)
+      : (playlist?.tracks.findIndex((item, index) => index > selected && hasMaterials(item)) ?? -1)
 
   return (
     <main className="shared-setlist-page">
@@ -162,15 +274,26 @@ export function SharedSetlistPage() {
       ) : playlist ? (
         <>
           {track && (
-            <section className="shared-setlist-player" aria-label="Player da playlist">
+            <section
+              className="shared-setlist-player"
+              aria-label="Player da playlist"
+              onPlayCapture={(event) => {
+                if (!(event.target instanceof HTMLMediaElement)) return
+                for (const media of event.currentTarget.querySelectorAll('audio, video')) {
+                  if (media instanceof HTMLMediaElement && media !== event.target) media.pause()
+                }
+              }}
+            >
               <h2>{track.title}</h2>
-              <TrackPlayer
-                key={track.id}
-                track={track}
-                onEnded={() => {
-                  if (next !== -1) setSelected(next)
-                }}
-              />
+              {track.playback && (
+                <TrackPlayer
+                  key={track.id}
+                  track={track}
+                  onEnded={() => {
+                    if (next !== -1) setSelected(next)
+                  }}
+                />
+              )}
               <div className="shared-setlist-transport">
                 <button
                   type="button"
@@ -183,6 +306,7 @@ export function SharedSetlistPage() {
                   Próxima <SkipForward size={17} aria-hidden="true" />
                 </button>
               </div>
+              {(track.scores || track.guided) && <TrackMaterials key={track.id} track={track} />}
             </section>
           )}
           <ol className="shared-setlist-tracks">
@@ -190,7 +314,7 @@ export function SharedSetlistPage() {
               <li key={item.id}>
                 <button
                   type="button"
-                  disabled={!item.playback}
+                  disabled={!hasMaterials(item)}
                   aria-current={selected === index ? 'true' : undefined}
                   onClick={() => setSelected(index)}
                 >
@@ -200,9 +324,15 @@ export function SharedSetlistPage() {
                     {item.artist && <small>{item.artist}</small>}
                   </span>
                   {item.playback?.kind !== 'library' && (
-                    <small>{item.playback ? 'Referência' : 'Sem áudio'}</small>
+                    <small>
+                      {item.playback ? 'Referência' : item.guided ? 'Guiada' : 'Sem áudio'}
+                    </small>
                   )}
-                  <Play size={17} aria-hidden="true" />
+                  {item.playback ? (
+                    <Play size={17} aria-hidden="true" />
+                  ) : (
+                    <FileMusic size={17} aria-hidden="true" />
+                  )}
                 </button>
               </li>
             ))}

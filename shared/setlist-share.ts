@@ -8,5 +8,12 @@ export interface SharedSetlist {
     title: string
     artist: string
     playback: SetlistPlayback | null
+    scores?: number
+    guided?: boolean
   }[]
+}
+
+export interface SharedSetlistMaterials {
+  scores: { title: string; format: 'pdf' | 'png'; url: string }[]
+  guided: string | null
 }

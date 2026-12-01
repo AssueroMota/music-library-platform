@@ -373,16 +373,19 @@ export function createApp(service: CheckoutService, logging = true) {
   app.get('/api/shared-setlist', async (request) => {
     const playlist = await sharedSetlist(
       service.db,
+      service.providers,
       request.headers.authorization,
       service.config.EMAIL_LINK_ENCRYPTION_KEY,
     )
     return {
       title: playlist.title,
-      tracks: playlist.tracks.map(({ id, title, artist, playback }) => ({
+      tracks: playlist.tracks.map(({ id, title, artist, playback, scoreFiles, guidedFile }) => ({
         id,
         title,
         artist,
         playback,
+        ...(scoreFiles.length ? { scores: scoreFiles.length } : {}),
+        ...(guidedFile ? { guided: true } : {}),
       })),
     }
   })
@@ -390,12 +393,35 @@ export function createApp(service: CheckoutService, logging = true) {
     const { id } = z.object({ id: z.string().regex(/^[a-f0-9]{64}$/) }).parse(request.params)
     const playlist = await sharedSetlist(
       service.db,
+      service.providers,
       request.headers.authorization,
       service.config.EMAIL_LINK_ENCRYPTION_KEY,
     )
     const track = playlist.tracks.find((item) => item.id === id)
     if (!track?.storageKey) throw shareUnavailable()
     return { url: await service.providers.signedView(track.storageKey) }
+  })
+  app.get('/api/shared-setlist/tracks/:id/materials', async (request) => {
+    const { id } = z.object({ id: z.string().regex(/^[a-f0-9]{64}$/) }).parse(request.params)
+    const playlist = await sharedSetlist(
+      service.db,
+      service.providers,
+      request.headers.authorization,
+      service.config.EMAIL_LINK_ENCRYPTION_KEY,
+    )
+    const track = playlist.tracks.find((item) => item.id === id)
+    if (!track || (!track.scoreFiles.length && !track.guidedFile)) throw shareUnavailable()
+    const [scores, guided] = await Promise.all([
+      Promise.all(
+        track.scoreFiles.map(async ({ storageKey, title, format }) => ({
+          title,
+          format,
+          url: await service.providers.signedView(storageKey),
+        })),
+      ),
+      track.guidedFile ? service.providers.signedView(track.guidedFile) : null,
+    ])
+    return { scores, guided }
   })
   async function authorizedAsset(
     header: string | undefined,

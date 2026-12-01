@@ -10,7 +10,11 @@ import type { Providers, RemoteOrder } from './providers.js'
 import { confirmationEmail, freeAccessEmail } from './email.js'
 import { personalLibraryLink } from './library-access.js'
 import { MAX_SETLIST_SONGS } from '../shared/custom-setlists.js'
-import { createSetlistShareToken } from './setlist-share.js'
+import {
+  createSetlistShareToken,
+  createSnapshotShareToken,
+  shareSnapshotKey,
+} from './setlist-share.js'
 
 const config = {
   CHECKOUT_ENABLED: true,
@@ -222,6 +226,64 @@ it('compartilha apenas os áudios do setlist com um link válido e temporário',
   expect((await app.inject({ url: `${url}/tracks/${tracks[0].id}`, headers })).statusCode).toBe(404)
   await db.customSetlist.update({ where: { id: first.id }, data: { status: 'draft' } })
   expect((await app.inject({ url, headers })).statusCode).toBe(404)
+})
+
+it('limita os materiais compartilhados ao repertório e ao prazo do link', async () => {
+  const shareId = randomUUID()
+  const otherShare = randomUUID()
+  const signed = vi.mocked(providers.signedView)
+  const files = {
+    title: 'Recepção',
+    tracks: [
+      {
+        title: 'Faixa selecionada',
+        artist: '',
+        audio: 'violin/selected.mp3',
+        reference: null,
+        scores: [{ title: 'Partitura', storageKey: 'violin/selected.pdf', format: 'pdf' }],
+        guided: 'violin/selected.mp4',
+      },
+    ],
+  }
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => Response.json(files))
+  const access = (id: string, timestamp = Date.now() + 60000) => ({
+    authorization: `Bearer ${createSnapshotShareToken(id, new Date(timestamp), config.EMAIL_LINK_ENCRYPTION_KEY)}`,
+  })
+  try {
+    const url = '/api/shared-setlist'
+    const headers = access(shareId)
+    const playlist = await app.inject({ url, headers })
+    expect(playlist.statusCode).toBe(200)
+    expect(playlist.body).not.toContain('violin/')
+    const track = playlist.json().tracks[0]
+    expect(track).toMatchObject({
+      title: 'Faixa selecionada',
+      scores: 1,
+      guided: true,
+      playback: { kind: 'library' },
+    })
+    expect(signed).toHaveBeenLastCalledWith(shareSnapshotKey(shareId))
+    const materials = `${url}/tracks/${track.id}/materials`
+    expect((await app.inject({ url: materials })).statusCode).toBe(404)
+    expect((await app.inject({ url: materials, headers: access(otherShare) })).statusCode).toBe(404)
+    expect(
+      (await app.inject({ url: materials, headers: access(shareId, Date.now() - 1000) }))
+        .statusCode,
+    ).toBe(404)
+    const response = await app.inject({ url: materials, headers })
+    expect(response.statusCode).toBe(200)
+    expect(response.headers['cache-control']).toBe('no-store')
+    expect(response.json()).toEqual({
+      scores: [{ title: 'Partitura', format: 'pdf', url: 'https://storage.example.test/inline' }],
+      guided: 'https://storage.example.test/inline',
+    })
+    expect(signed).toHaveBeenCalledWith('violin/selected.pdf')
+    expect(signed).toHaveBeenCalledWith('violin/selected.mp4')
+  } finally {
+    fetchMock.mockRestore()
+  }
 })
 
 describe('biblioteca grátis com acesso limitado', () => {
