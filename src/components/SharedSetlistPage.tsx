@@ -40,9 +40,15 @@ function TrackMaterials({ track }: { track: SharedSetlist['tracks'][number] }) {
         className="shared-setlist-material-button"
         type="button"
         aria-expanded={opened}
-        onClick={() => {
+        onClick={(event) => {
+          const player = event.currentTarget.closest('.shared-setlist-player')
           setFailed(false)
           setOpened(!opened)
+          if (!opened && player) {
+            requestAnimationFrame(() =>
+              player.scrollIntoView({ block: 'start', behavior: 'instant' }),
+            )
+          }
         }}
       >
         <FileMusic size={18} aria-hidden="true" />
