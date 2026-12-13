@@ -338,7 +338,15 @@ function renderPage(
         {score && (
           <>
             <div className="song-opening-screen" role="status" data-nosnippet="">
-              <p className="song-score-loading">Preparando partitura…</p>
+              <div className="song-opening-stage">
+                <div className="song-opening-art" aria-hidden="true">
+                  <span>♪</span>
+                  <img src={logo} alt="" width="192" height="192" decoding="async" />
+                  <span>♫</span>
+                </div>
+                <p className="song-opening-status">Preparando partitura…</p>
+                <div className="song-opening-pulse" aria-hidden="true"><i /></div>
+              </div>
             </div>
             <noscript>
               <style>{'body:has([data-song-pending]) { overflow: visible !important } .song-opening-screen { display: none !important } .song-page-material { display: none }'}</style>
