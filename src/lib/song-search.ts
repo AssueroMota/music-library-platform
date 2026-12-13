@@ -34,6 +34,7 @@ const phonetic = (word: string) => word.replace(/ph/g, 'f').replace(/y/g, 'i')
 
 function distance(a: string, b: string) {
   let previous = Array.from({ length: b.length + 1 }, (_, index) => index)
+  let beforePrevious = previous
   for (let i = 1; i <= a.length; i++) {
     const next = [i]
     for (let j = 1; j <= b.length; j++) {
@@ -42,7 +43,11 @@ function distance(a: string, b: string) {
         previous[j] + 1,
         previous[j - 1] + Number(a[i - 1] !== b[j - 1]),
       )
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        next[j] = Math.min(next[j], beforePrevious[j - 2] + 1)
+      }
     }
+    beforePrevious = previous
     previous = next
   }
   return previous[b.length]

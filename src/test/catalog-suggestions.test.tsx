@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { CatalogSearch } from '../components/CatalogSearch'
 
@@ -14,6 +14,13 @@ it('suggests public score pages while typing and tolerates mixed search terms an
   expect(perfect).toHaveAttribute('aria-selected', 'true')
   fireEvent.keyDown(input, { key: 'Escape' })
   expect(input).toHaveAttribute('aria-expanded', 'false')
+
+  for (const query of ['perfetc violin score', 'perfect violin', 'perfect violino', 'partitura perfect']) {
+    fireEvent.input(input, { target: { value: query } })
+    await waitFor(() =>
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute('href', '/partituras-para-violino/perfect-ed-sheeran'),
+    )
+  }
 
   fireEvent.input(input, { target: { value: 'PHOTOGRAFY' } })
   const photograph = await screen.findByRole('option', { name: /Photograph.*Ed Sheeran/ })

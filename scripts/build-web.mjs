@@ -60,12 +60,8 @@ async function localizeEditorialPage(path, englishDescription) {
   const isSong = path.startsWith(catalogPath + '/')
   const title = (value) =>
     isSong
-      ? value.replace(/partitura (guiada )?para violino( com playback)?/i, (_, guided, playback) =>
-          guided
-            ? 'violin play-along score video'
-            : playback
-              ? 'violin sheet music with backing track'
-              : 'violin sheet music',
+      ? value.replace(/partitura (guiada )?para violino/i, (_, guided) =>
+          guided ? 'violin play-along score video' : 'violin sheet music',
         )
       : translate(value)
   doc.title = title(doc.title)

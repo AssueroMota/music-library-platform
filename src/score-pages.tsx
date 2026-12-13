@@ -76,7 +76,7 @@ function Catalog({ english }: { english: boolean }) {
     <article>
       <header className="intro">
         <h1>
-          {english ? 'Violin sheet music with backing tracks' : 'Partituras de violino e playbacks'}
+          {english ? 'Violin sheet music' : 'Partituras para violino'}
         </h1>
         <p>
           {english
@@ -409,8 +409,8 @@ function renderCatalogPage(english = false) {
   return renderPage(
     english ? englishCatalogPath : catalogPath,
     english
-      ? 'Violin Sheet Music & Backing Tracks | Music Library'
-      : 'Partituras de violino com playback | Music Library',
+      ? 'Violin Sheet Music | Music Library'
+      : 'Partituras para violino | Music Library',
     english
       ? 'Find a violin score by song or artist. Browse backing tracks and play-along videos, or try the free A Thousand Years sheet music sample.'
       : 'Encontre a partitura de violino da sua música favorita. Veja playbacks e vídeos guiados e experimente grátis a partitura e o playback de A Thousand Years.',
@@ -423,17 +423,17 @@ function renderSongPage(score: ScorePage) {
   const alternateTitle = score.alternateTitle ? ` (${score.alternateTitle})` : ''
   const attribution = score.artist ? `, de ${score.artist},` : ''
   const description = score.hasScore
-    ? `Abra a partitura de ${score.title}${alternateTitle} para violino${score.artist ? `, de ${score.artist}` : ''}${score.hasPlayback ? ', com playback para tocar junto' : ''}. Veja a primeira música grátis na Music Library.`
+    ? `Partitura para violino de ${score.title}${alternateTitle}${score.artist ? `, de ${score.artist}` : ''}. Abra sua primeira música grátis na Music Library.`
     : `Acompanhe ${score.title}${alternateTitle}${attribution} no violino com a partitura guiada em vídeo na Music Library.`
   return {
     ...renderPage(
       songPath(score),
-      `${score.title}${score.artist ? ` – ${score.artist}` : ''} | ${format}${score.hasPlayback ? ' com playback' : ''}`,
+      `${score.title} – ${format}${score.artist ? ` | ${score.artist}` : ''}`,
       description,
-    <Song score={score} />,
+      <Song score={score} />,
       score,
     ),
-    englishDescription: `${score.title}${score.artist ? ` by ${score.artist}` : ''} ${score.hasScore ? 'violin sheet music' : 'violin play-along score video'}${score.hasPlayback ? ' with a backing track' : ''}. Open your first song free on Music Library.`,
+    englishDescription: `${score.hasScore ? 'Violin sheet music' : 'Violin play-along score video'} for ${score.title}${score.artist ? ` by ${score.artist}` : ''}. Open your first song free on Music Library.`,
   }
 }
 
