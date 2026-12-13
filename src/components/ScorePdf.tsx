@@ -62,7 +62,7 @@ export function ScorePdf({
     element.scrollTop = 0
     const observer = new ResizeObserver(([entry]) => {
       const width = Math.floor(entry.contentRect.width)
-      const height = fit === 'width' ? 0 : Math.floor(entry.contentRect.height)
+      const height = Math.floor(entry.contentRect.height)
       setBounds((previous) =>
         previous.width === width && previous.height === height ? previous : { width, height },
       )
@@ -83,10 +83,12 @@ export function ScorePdf({
       .then(async (pdfPage) => {
         if (!active) return
         const original = pdfPage.getViewport({ scale: 1 })
-        const scale = Math.min(
-          Math.min(bounds.width, 1000) / original.width,
+        const widthScale = Math.min(bounds.width, 1000) / original.width
+        const pageScale = Math.min(
+          widthScale,
           bounds.height > 0 ? bounds.height / original.height : Infinity,
         )
+        const scale = fit === 'width' ? Math.max(widthScale, pageScale * 1.3) : pageScale
         const size = pdfPage.getViewport({ scale })
         const resolution = Math.min(window.devicePixelRatio || 1, 2)
         canvas.width = Math.floor(size.width * resolution)
@@ -116,7 +118,7 @@ export function ScorePdf({
       active = false
       renderingTask?.cancel()
     }
-  }, [document, page, bounds, title, onError, onLoad])
+  }, [document, page, bounds, title, onError, onLoad, fit])
 
   return (
     <div className="repertoire-pdf-viewer">

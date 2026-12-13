@@ -234,10 +234,15 @@
 }
 .is-expanded [data-fit='width'] .repertoire-pdf,
 .is-expanded [data-fit='width'][data-score-format='png'] {
-  overflow-y: auto;
+  overflow: auto;
   overscroll-behavior: contain;
 }
+.is-expanded [data-fit='width'] canvas {
+  max-width: none;
+}
 .is-expanded [data-fit='width'] .song-score-image {
+  width: min(130%, 1300px);
+  max-width: none;
   height: auto;
 }
 .song-material-playback {

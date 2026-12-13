@@ -68,6 +68,13 @@ it('fits the complete PDF page again when the viewing area changes', async () =>
       height: '1333px',
     }),
   )
+  act(() => resize([{ contentRect: { width: 360, height: 720 } }]))
+  await waitFor(() =>
+    expect(screen.getByRole('img', { name: 'Perfect — página 1' })).toHaveStyle({
+      width: '468px',
+      height: '624px',
+    }),
+  )
   expect(onError).not.toHaveBeenCalled()
 })
 
