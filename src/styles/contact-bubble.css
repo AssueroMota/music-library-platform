@@ -3,7 +3,7 @@
   bottom: max(18px, env(safe-area-inset-bottom));
   right: 20px;
   z-index: 70;
-  font-family: var(--font-sans);
+  font-family: var(--font-sans, inherit);
   color: #202535;
 }
 .support-launcher {
@@ -177,16 +177,16 @@
   overflow-wrap: anywhere;
   text-decoration: underline;
 }
-.support-instagram {
+.support-whatsapp {
   margin-top: 14px;
 }
-.support-instagram a {
+.support-whatsapp a {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   min-height: 36px;
 }
-.support-instagram a:hover {
+.support-whatsapp a:hover {
   color: #d13e0e;
 }
 @media (max-width: 600px) {

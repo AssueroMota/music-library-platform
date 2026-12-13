@@ -40,8 +40,15 @@
 
 .song-preview canvas {
   display: block;
+  margin-inline: auto;
   max-width: 100%;
   height: auto;
+}
+.song-score-image {
+  display: block;
+  width: min(100%, 1000px);
+  height: auto;
+  margin-inline: auto;
 }
 
 .song-material-dialog {

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MemberRepertoire } from '../components/MemberRepertoire'
+import { ScorePdf } from '../components/ScorePdf'
 import type { MemberLibraryData } from '../../shared/library'
 
 const pdf = vi.hoisted(() => ({
@@ -22,6 +23,32 @@ vi.mock('pdfjs-dist', () => ({
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('fits the public PDF to the available width even when the initial viewport is short', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      report: (entries: unknown[]) => void
+      constructor(report: (entries: unknown[]) => void) {
+        this.report = report
+      }
+      observe() {
+        this.report([{ contentRect: { width: 700, height: 120 } }])
+      }
+      disconnect() {}
+    },
+  )
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
+  const onError = vi.fn()
+  render(<ScorePdf url="/test.pdf" title="Perfect" onError={onError} fit="width" />)
+  await waitFor(() =>
+    expect(screen.getByRole('img', { name: 'Perfect — página 1' })).toHaveStyle({
+      width: '700px',
+      height: '933px',
+    }),
+  )
+  expect(onError).not.toHaveBeenCalled()
 })
 
 it('troca as três páginas por botões, teclado e gesto sem reiniciar ou pausar o áudio', async () => {

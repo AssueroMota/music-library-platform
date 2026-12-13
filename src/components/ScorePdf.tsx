@@ -15,11 +15,13 @@ export function ScorePdf({
   title,
   onError,
   onLoad,
+  fit = 'page',
 }: {
   url: string
   title: string
   onError: () => void
   onLoad?: () => void
+  fit?: 'page' | 'width'
 }) {
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [page, setPage] = useState(1)
@@ -55,14 +57,15 @@ export function ScorePdf({
   useEffect(() => {
     if (!viewport.current) return
     const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect
+      const { width } = entry.contentRect
+      const height = fit === 'page' ? entry.contentRect.height : 0
       setBounds((previous) =>
         previous.width === width && previous.height === height ? previous : { width, height },
       )
     })
     observer.observe(viewport.current)
     return () => observer.disconnect()
-  }, [])
+  }, [fit])
 
   useEffect(() => {
     if (!document || !bounds.width || !sheet.current) return

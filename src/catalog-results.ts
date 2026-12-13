@@ -2,6 +2,8 @@ import { normalizeSearch } from './lib/normalize-search'
 
 const preview = document.querySelector<HTMLElement>('[data-song-preview]')
 if (preview) void import('./song-preview').then(({ mountSongPreview }) => mountSongPreview(preview))
+const contact = document.querySelector<HTMLElement>('[data-song-contact]')
+if (contact) void import('./song-contact').then(({ mountSongContact }) => mountSongContact(contact))
 
 const results = document.querySelector<HTMLElement>('[data-catalog-results]')
 if (results) {

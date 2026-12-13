@@ -258,16 +258,6 @@ function Song({ score }: { score: ScorePage }) {
           )}
         </ul>
       </section>
-      {score.practice && (
-        <section aria-labelledby="ensaio">
-          <h2 id="ensaio">Como ensaiar no violino</h2>
-          <ol className="steps">
-            {score.practice.map((tip) => (
-              <li key={tip}>{tip}</li>
-            ))}
-          </ol>
-        </section>
-      )}
       <section className="next" aria-labelledby="acesso">
         <h2 id="acesso">Acesse o acervo da Music Library</h2>
         <a className="action" href={score.hasScore ? '/#planos' : '/#plano-complete'}>
@@ -398,6 +388,7 @@ function renderPage(
             </a>
           </div>
         </footer>
+        {score && <div data-song-contact="" />}
       </>,
     ),
   }
@@ -420,9 +411,7 @@ function renderSongPage(score: ScorePage) {
   const format = score.hasScore ? 'partitura para violino' : 'partitura guiada para violino'
   const alternateTitle = score.alternateTitle ? ` (${score.alternateTitle})` : ''
   const attribution = score.artist ? `, de ${score.artist},` : ''
-  const description = score.practice
-    ? `Conheça ${score.title}${alternateTitle}${attribution} no violino. ${availableFormats(score).join(', ')} e dicas de ensaio na Music Library.`
-    : `${score.title}${score.artist ? ` de ${score.artist}` : ''} na Music Library. Veja os formatos disponíveis para violino e como acessar o material.`
+  const description = `Conheça ${score.title}${alternateTitle}${attribution} no violino. ${availableFormats(score).join(', ')} na Music Library.`
   return {
     ...renderPage(
       songPath(score),
@@ -431,9 +420,7 @@ function renderSongPage(score: ScorePage) {
     <Song score={score} />,
       score,
     ),
-    englishDescription: score.practice
-      ? undefined
-      : `${score.title}${score.artist ? ` by ${score.artist}` : ''} on Music Library. See which violin formats are available and how to access them.`,
+    englishDescription: `${score.title}${score.artist ? ` by ${score.artist}` : ''} on Music Library. See which violin formats are available and how to access them.`,
   }
 }
 

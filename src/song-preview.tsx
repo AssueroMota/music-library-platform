@@ -187,7 +187,12 @@ function SongPreviewPanel({
                 }}
               >
                 {file?.format === 'png' && (
-                  <img src={file.url} alt={file.title} onError={mediaError} />
+                  <img
+                    className="song-score-image"
+                    src={file.url}
+                    alt={file.title}
+                    onError={mediaError}
+                  />
                 )}
                 {file?.format === 'mp4' && (
                   <video
@@ -208,6 +213,7 @@ function SongPreviewPanel({
                       url={file.url}
                       title={file.title}
                       onError={mediaError}
+                      fit="width"
                     />
                   </Suspense>
                 )}
