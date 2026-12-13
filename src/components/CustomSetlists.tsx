@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   FileMusic,
+  GripVertical,
   ListMusic,
   Pencil,
   Plus,
@@ -69,6 +70,7 @@ export function CustomSetlists({
   const [search, setSearch] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [drag, setDrag] = useState<{ pointerId: number; from: number; over: number } | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const available = useMemo(() => new Map(songs.map((song) => [song.id, song])), [songs])
   const active = setlists.find((setlist) => setlist.id === activeId)
@@ -200,14 +202,21 @@ export function CustomSetlists({
     setNotice('')
     setConfirmDelete(false)
   }
-  function move(index: number, direction: number) {
-    if (!draft) return
+  function move(from: number, to: number) {
+    if (!draft || from === to || to < 0 || to >= draft.songs.length) return
     const reordered = [...draft.songs]
-    ;[reordered[index], reordered[index + direction]] = [
-      reordered[index + direction],
-      reordered[index],
-    ]
+    const [song] = reordered.splice(from, 1)
+    reordered.splice(to, 0, song)
     setDraft({ ...draft, songs: reordered })
+  }
+
+  function songIndexAtPointer(event: PointerEvent<HTMLSpanElement>) {
+    const row = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-song-position]')
+    return row && row.parentElement === event.currentTarget.closest('ol')
+      ? Number(row.dataset.songPosition)
+      : -1
   }
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -507,7 +516,40 @@ export function CustomSetlists({
                 )}
                 <ol className="custom-song-list" aria-label="Ordem das músicas">
                   {draft.songs.map((song, index) => (
-                    <li key={setlistSongId(song)}>
+                    <li
+                      key={setlistSongId(song)}
+                      data-song-position={index}
+                      data-dragging={drag?.from === index || undefined}
+                      data-drop-target={(drag?.over === index && drag.from !== index) || undefined}
+                    >
+                      {draft.songs.length > 1 && (
+                        <span
+                          className="custom-song-grip"
+                          aria-hidden="true"
+                          onPointerDown={(event) => {
+                            if (event.button !== 0 || !event.isPrimary) return
+                            event.currentTarget.setPointerCapture(event.pointerId)
+                            setDrag({ pointerId: event.pointerId, from: index, over: index })
+                          }}
+                          onPointerMove={(event) => {
+                            if (drag?.pointerId !== event.pointerId) return
+                            const over = songIndexAtPointer(event)
+                            if (over !== drag.over) setDrag({ ...drag, over })
+                          }}
+                          onPointerUp={(event) => {
+                            if (drag?.pointerId !== event.pointerId) return
+                            move(drag.from, songIndexAtPointer(event))
+                            setDrag(null)
+                          }}
+                          onLostPointerCapture={(event) => {
+                            setDrag((current) =>
+                              current?.pointerId === event.pointerId ? null : current,
+                            )
+                          }}
+                        >
+                          <GripVertical size={19} />
+                        </span>
+                      )}
                       <span className="custom-song-number">{index + 1}</span>
                       <span className="custom-song-label">
                         <strong>{song.title}</strong>
@@ -521,7 +563,7 @@ export function CustomSetlists({
                           type="button"
                           aria-label={`Mover ${song.title} para cima`}
                           disabled={index === 0}
-                          onClick={() => move(index, -1)}
+                          onClick={() => move(index, index - 1)}
                         >
                           <ArrowUp size={17} />
                         </button>
@@ -529,7 +571,7 @@ export function CustomSetlists({
                           type="button"
                           aria-label={`Mover ${song.title} para baixo`}
                           disabled={index === draft.songs.length - 1}
-                          onClick={() => move(index, 1)}
+                          onClick={() => move(index, index + 1)}
                         >
                           <ArrowDown size={17} />
                         </button>
