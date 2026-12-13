@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Scan, ZoomIn } from 'lucide-react'
+import { LockKeyhole, Scan, ZoomIn } from 'lucide-react'
 import type { SongPreview } from '../shared/song-preview'
 import { api, ApiError, LIBRARY_REQUEST_TIMEOUT_MS } from './lib/api'
 import { StudyDialog } from './components/StudyDialog'
@@ -138,17 +138,28 @@ function SongPreviewPanel({
   return (
     <div className="song-preview">
       {locked ? (
-        <>
-          <p>
-            {text(
-              'Você já escolheu sua música grátis. Para tocar esta e outras músicas, escolha um plano.',
-              'You already picked your free song. Choose a plan to play this song and the rest of the library.',
+        <div className="song-locked">
+          <div className="song-locked-sheet" aria-hidden="true">
+            <strong>{title}</strong>
+            {['♪ ♫ ♩ ♪ ♬ ♫ ♩ ♪', '♫ ♪ ♩ ♬ ♪ ♫ ♪ ♩', '♩ ♪ ♫ ♪ ♬ ♩ ♪ ♫', '♪ ♩ ♬ ♫ ♪ ♩ ♫ ♪'].map(
+              (staff) => (
+                <span key={staff}>{staff}</span>
+              ),
             )}
-          </p>
-          <a className="action" href={english ? '/en#planos' : '/#planos'}>
-            {text('Ver planos', 'View plans')}
-          </a>
-        </>
+          </div>
+          <div className="song-locked-message">
+            <LockKeyhole size={24} aria-hidden="true" />
+            <p>
+              {text(
+                'Para visualizar esta e outras partituras, escolha um plano.',
+                'Choose a plan to view this and other scores.',
+              )}
+            </p>
+            <a className="action" href={english ? '/en#planos' : '/#planos'}>
+              {text('Ver planos', 'View plans')}
+            </a>
+          </div>
+        </div>
       ) : (
         <>
           {busy && (
