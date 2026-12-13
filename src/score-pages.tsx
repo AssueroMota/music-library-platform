@@ -1,7 +1,6 @@
 /* oxlint-disable react/only-export-components -- These components render static HTML on the server. */
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { freeLibrary } from '../shared/free-library'
 import { violinDemonstration as demo } from './data/demonstration'
 import { scorePages, type ScorePage } from './data/score-pages'
 import { CatalogSearch } from './components/CatalogSearch'
@@ -118,8 +117,7 @@ function Catalog({ english }: { english: boolean }) {
                 <h3>
                   <a
                     className="catalog-song"
-                    data-song-checkout=""
-                    href={`${english ? '/en' : ''}/checkout/partitura?musica=${song.id}`}
+                    href={(english ? '/en' : '') + songPath(song)}
                   >
                     {song.title}
                   </a>
@@ -130,12 +128,11 @@ function Catalog({ english }: { english: boolean }) {
                 </p>
                 <p className="score-formats">{format}</p>
                 <div className="catalog-result-actions">
-                  <span aria-hidden="true">{english ? 'View score ↗' : 'Ver partitura ↗'}</span>
                   <a
-                    href={(english ? '/en' : '') + songPath(song)}
-                    aria-label={english ? `About ${song.title}` : `Sobre ${song.title}`}
+                    data-song-checkout=""
+                    href={`${english ? '/en' : ''}/checkout/partitura?musica=${song.id}`}
                   >
-                    {english ? 'About the song' : 'Sobre a música'}
+                    {english ? 'View plans' : 'Ver planos'}
                   </a>
                 </div>
               </li>
@@ -211,12 +208,6 @@ function PublicSample({ english = false }: { english?: boolean }) {
 }
 
 function Song({ score, heading }: { score: ScorePage; heading: string }) {
-  const hasPublicSample = score.title === demo.title && score.artist === demo.artist
-  const trialMaterial = freeLibrary.guidedScores.some((title) => title === score.title)
-    ? 'A partitura guiada está na seleção grátis da Music Library.'
-    : freeLibrary.scores.some((title) => title === score.title)
-      ? 'A partitura e o playback estão na seleção grátis da Music Library.'
-      : null
   const related = scorePages
     .filter((item) => item !== score && item.style === score.style)
     .slice(0, 3)
@@ -230,6 +221,7 @@ function Song({ score, heading }: { score: ScorePage; heading: string }) {
         </p>
         {score.introduction && <p>{score.introduction}</p>}
       </header>
+      <section data-song-preview={score.id} data-song-title={score.title} />
       <section aria-labelledby="formatos">
         <h2 id="formatos">Onde encontrar a música</h2>
         <ul className="steps">
@@ -251,16 +243,6 @@ function Song({ score, heading }: { score: ScorePage; heading: string }) {
           )}
         </ul>
       </section>
-      {hasPublicSample && <PublicSample />}
-      {trialMaterial && !hasPublicSample && (
-        <section aria-labelledby="teste-gratis">
-          <h2 id="teste-gratis">Experimente de graça</h2>
-          <p>{trialMaterial} O acesso é enviado por e-mail.</p>
-          <a className="action" href="/#teste-gratis">
-            Ver opção Grátis
-          </a>
-        </section>
-      )}
       {score.practice && (
         <section aria-labelledby="ensaio">
           <h2 id="ensaio">Como ensaiar no violino</h2>

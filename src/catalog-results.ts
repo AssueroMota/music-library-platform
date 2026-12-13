@@ -1,5 +1,8 @@
 import { normalizeSearch } from './lib/normalize-search'
 
+const preview = document.querySelector<HTMLElement>('[data-song-preview]')
+if (preview) void import('./song-preview').then(({ mountSongPreview }) => mountSongPreview(preview))
+
 const results = document.querySelector<HTMLElement>('[data-catalog-results]')
 if (results) {
   const form = results.querySelector<HTMLFormElement>('form')!

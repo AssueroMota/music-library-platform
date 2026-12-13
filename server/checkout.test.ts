@@ -56,7 +56,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   config.CHECKOUT_ENABLED = true
   await db.$executeRawUnsafe(
-    'TRUNCATE entitlements, payments, orders, users, products, webhook_events, jobs, library_assets CASCADE',
+    'TRUNCATE entitlements, payments, orders, users, products, webhook_events, jobs, library_assets, library_song_previews CASCADE',
   )
   await db.product.createMany({
     data: catalog.map((p) => ({
@@ -147,6 +147,39 @@ async function notify(resourceId: string, requestId = randomUUID(), invalid = fa
     payload: { type: 'order', data: { id: resourceId }, status: 'processed' },
   })
 }
+
+it('libera uma única música por navegador mesmo com escolhas concorrentes', async () => {
+  await db.libraryAsset.createMany({
+    data: [
+      { title: 'Perfect', songTitle: 'Perfect', artist: 'Ed Sheeran', instrument: 'violin', kind: 'score', storageKey: 'perfect.pdf' },
+      { title: 'Perfect', songTitle: 'Perfect', artist: 'Ed Sheeran', instrument: 'violin', kind: 'audio', storageKey: 'perfect.mp3' },
+      { title: 'River Flows In You', songTitle: 'River Flows In You', artist: 'Yiruma', instrument: 'violin', kind: 'score', storageKey: 'river.pdf' },
+    ],
+  })
+  const visitor = randomUUID()
+  const open = (songId: string, browser = visitor) => app.inject({
+    method: 'POST',
+    url: '/api/song-preview',
+    payload: { songId, visitor: browser },
+  })
+  expect((await open('unknown--song')).statusCode).toBe(404)
+  const ids = ['perfect--ed-sheeran', 'river-flows-in-you--yiruma']
+  const attempts = await Promise.all(ids.map((id) => open(id)))
+  expect(attempts.map(({ statusCode }) => statusCode).sort()).toEqual([200, 403])
+  const winner = attempts.findIndex(({ statusCode }) => statusCode === 200)
+  const locked = attempts[1 - winner]
+  expect(locked.json()).toMatchObject({ code: 'PREVIEW_ALREADY_SELECTED' })
+  expect(locked.json()).not.toHaveProperty('files')
+  expect((await open(ids[winner])).statusCode).toBe(200)
+  expect(await db.librarySongPreview.count()).toBe(1)
+
+  const perfect = await open(ids[0], randomUUID())
+  expect(perfect.json()).toEqual({
+    files: [{ format: 'pdf', title: 'Perfect', url: 'https://storage.example.test/inline' }],
+    playback: 'https://storage.example.test/inline',
+  })
+  expect(providers.signedView).toHaveBeenCalledWith('perfect.mp3')
+})
 
 it('compartilha apenas os áudios do setlist com um link válido e temporário', async () => {
   await db.user.create({ data: { id: userId, email: buyerEmail } })

@@ -26,6 +26,7 @@ import { violinOffers } from '../shared/products.js'
 import { violinPriceCents } from '../shared/violin-launch.js'
 import { serializeSetlist, setlistNotFound, validateSetlist } from './custom-setlists.js'
 import { sharedSetlist, shareUnavailable } from './setlist-share.js'
+import { openSongPreview } from './song-preview.js'
 
 export function createApp(service: CheckoutService, logging = true) {
   const signedViews = new SignedViewCache()
@@ -84,6 +85,17 @@ export function createApp(service: CheckoutService, logging = true) {
     await service.db.$queryRaw`SELECT 1`
     return { ok: true }
   })
+  app.post(
+    '/api/song-preview',
+    { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request) => {
+      const { visitor, songId } = z.object({
+        visitor: z.uuidv4(),
+        songId: z.string().min(1).max(300),
+      }).parse(request.body)
+      return openSongPreview(service.db, service.providers, visitor, songId)
+    },
+  )
   app.get('/api/products', async () => ({
     checkoutEnabled: service.config.CHECKOUT_ENABLED,
     products: (
