@@ -1,7 +1,22 @@
-import { normalizeSearch } from './lib/normalize-search'
+import { attachCatalogSuggestions } from './lib/catalog-suggestions'
+import { queryWords, songSearchScore, songWords } from './lib/song-search'
+
+document.querySelectorAll<HTMLFormElement>('form.catalog-search').forEach(attachCatalogSuggestions)
 
 const preview = document.querySelector<HTMLElement>('[data-song-preview]')
-if (preview) void import('./song-preview').then(({ mountSongPreview }) => mountSongPreview(preview))
+if (preview) {
+  void import('./song-preview')
+    .then(({ mountSongPreview }) => mountSongPreview(preview))
+    .catch(() => {
+      preview.removeAttribute('data-song-pending')
+      const status = preview.querySelector('[role="status"]')
+      if (status)
+        status.textContent =
+          document.documentElement.lang === 'en'
+            ? 'Could not open the score. Reload the page to try again.'
+            : 'Não foi possível abrir a partitura. Recarregue a página para tentar novamente.'
+    })
+}
 const contact = document.querySelector<HTMLElement>('[data-song-contact]')
 if (contact) void import('./song-contact').then(({ mountSongContact }) => mountSongContact(contact))
 
@@ -21,17 +36,18 @@ if (results) {
         element,
         link,
         url: new URL(link.href),
-        text: normalizeSearch(element.dataset.songSearch ?? ''),
+        title: songWords(element.querySelector('.catalog-song')?.textContent ?? ''),
+        details: songWords(element.dataset.songSearch ?? ''),
       }
     },
   )
 
   function updateFilter() {
     const query = input.value.trim()
-    const words = normalizeSearch(query).split(/\s+/).filter(Boolean)
+    const words = queryWords(query)
     let visible = 0
-    for (const { element, link, url, text } of songs) {
-      const matches = words.every((word) => text.includes(word))
+    for (const { element, link, url, title, details } of songs) {
+      const matches = songSearchScore(words, title, details) >= 0
       element.hidden = !matches
       if (!matches) continue
       visible++

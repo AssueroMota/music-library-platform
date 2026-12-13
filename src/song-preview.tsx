@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Scan, ZoomIn } from 'lucide-react'
 import type { SongPreview } from '../shared/song-preview'
@@ -31,10 +31,12 @@ function SongPreviewPanel({
   id,
   title,
   hasScore,
+  entry,
 }: {
   id: string
   title: string
   hasScore: boolean
+  entry: HTMLElement
 }) {
   const english = document.documentElement.lang === 'en'
   const text = (pt: string, en: string) => (english ? en : pt)
@@ -49,8 +51,9 @@ function SongPreviewPanel({
   const [busy, setBusy] = useState(true)
   const [materials, setMaterials] = useState<SongPreview | null>(null)
   const [error, setError] = useState('')
+  const [playbackFailed, setPlaybackFailed] = useState(false)
   const [selected, setSelected] = useState(0)
-  const [loadedImage, setLoadedImage] = useState<string>()
+  const [loadedScore, setLoadedScore] = useState<string>()
   const [expanded, setExpanded] = useState(false)
   const [zoomed, setZoomed] = useState(false)
   const audio = useRef<HTMLAudioElement>(null)
@@ -58,6 +61,9 @@ function SongPreviewPanel({
   const played = useRef(false)
   const playback = materials?.playback
   const file = materials?.files[selected]
+  const fileUrl = file?.url
+  const scoreReady = Boolean(fileUrl && loadedScore === fileUrl)
+  const scoreLoaded = useCallback(() => setLoadedScore(fileUrl), [fileUrl])
   const loadingLabel = text('Preparando partitura…', 'Preparing sheet music…')
   const fit = expanded && zoomed ? 'width' : 'page'
   const mediaError = useCallback(
@@ -88,6 +94,7 @@ function SongPreviewPanel({
       const result = await request
       localStorage.setItem(selectionKey, id)
       setSelected(0)
+      setPlaybackFailed(false)
       setMaterials(result)
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === 'PREVIEW_ALREADY_SELECTED') setLocked(true)
@@ -101,8 +108,18 @@ function SongPreviewPanel({
     if (!locked) void open()
   }, [locked, open])
 
+  useLayoutEffect(() => {
+    if (locked || error || scoreReady) entry.removeAttribute('data-song-pending')
+  }, [entry, error, locked, scoreReady])
+
   useEffect(() => {
-    if (!playback) return
+    if (!fileUrl || scoreReady || error) return
+    const timer = window.setTimeout(mediaError, 25000)
+    return () => window.clearTimeout(timer)
+  }, [error, fileUrl, mediaError, scoreReady])
+
+  useEffect(() => {
+    if (!playback || !scoreReady) return
     const timer = window.setTimeout(
       () => {
         if (!played.current) void audio.current?.play()?.catch(() => {})
@@ -110,7 +127,7 @@ function SongPreviewPanel({
       Math.max(0, 5000 - performance.now()),
     )
     return () => window.clearTimeout(timer)
-  }, [playback])
+  }, [playback, scoreReady])
 
   function closeScore() {
     setZoomed(false)
@@ -221,7 +238,7 @@ function SongPreviewPanel({
               >
                 {file?.format === 'png' && (
                   <>
-                    {!error && loadedImage !== file.url && (
+                    {!error && !scoreReady && (
                       <p className="song-score-loading" role="status">
                         {loadingLabel}
                       </p>
@@ -230,7 +247,7 @@ function SongPreviewPanel({
                       className="song-score-image"
                       src={file.url}
                       alt={file.title}
-                      onLoad={() => setLoadedImage(file.url)}
+                      onLoad={scoreLoaded}
                       onError={mediaError}
                     />
                   </>
@@ -242,6 +259,7 @@ function SongPreviewPanel({
                     playsInline
                     preload="metadata"
                     aria-label={file.title}
+                    onLoadedMetadata={scoreLoaded}
                     onError={mediaError}
                   />
                 )}
@@ -258,6 +276,7 @@ function SongPreviewPanel({
                       url={file.url}
                       title={file.title}
                       onError={mediaError}
+                      onLoad={scoreLoaded}
                       loadingLabel={loadingLabel}
                       fit={fit}
                     />
@@ -276,8 +295,13 @@ function SongPreviewPanel({
                     onPlay={() => {
                       played.current = true
                     }}
-                    onError={mediaError}
+                    onError={() => setPlaybackFailed(true)}
                   />
+                  {playbackFailed && (
+                    <p role="status">
+                      {text('Playback indisponível.', 'Backing track unavailable.')}
+                    </p>
+                  )}
                 </div>
               )}
             </StudyDialog>
@@ -293,7 +317,12 @@ export function mountSongPreview(element: HTMLElement) {
   if (songPreview && songTitle) {
     const root = createRoot(element)
     root.render(
-      <SongPreviewPanel id={songPreview} title={songTitle} hasScore={hasScore === 'true'} />,
+      <SongPreviewPanel
+        id={songPreview}
+        title={songTitle}
+        hasScore={hasScore === 'true'}
+        entry={element}
+      />,
     )
     return root
   }

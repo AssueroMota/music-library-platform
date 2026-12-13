@@ -16,6 +16,7 @@ it('opens the first song without interaction and locks a different song', async 
   document.body.append(element)
   element.dataset.songPreview = 'perfect--ed-sheeran'
   element.dataset.songTitle = 'Perfect'
+  element.dataset.songPending = ''
   let root: ReturnType<typeof mountSongPreview>
   try {
     await act(async () => {
@@ -23,7 +24,9 @@ it('opens the first song without interaction and locks a different song', async 
     })
     const score = screen.getByRole('img', { name: 'Perfect' })
     expect(screen.getByRole('status')).toHaveTextContent('Preparando partitura')
+    expect(element).toHaveAttribute('data-song-pending')
     fireEvent.load(score)
+    expect(element).not.toHaveAttribute('data-song-pending')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     const player = screen.getByLabelText('Playback — Perfect')
     expect(player).toHaveAttribute('preload', 'auto')

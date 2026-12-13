@@ -219,6 +219,20 @@ article > .song-page-material {
   min-height: 6rem;
   margin-block-start: 1rem;
 }
+.song-opening-screen {
+  display: none;
+}
+body:has([data-song-pending]) {
+  overflow: hidden;
+}
+body:has([data-song-pending]) > .song-opening-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #f8f6f1;
+}
 .song-score-loading {
   display: flex;
   align-items: center;

@@ -1,9 +1,16 @@
+import { useEffect, useRef } from 'react'
 import { Search } from 'lucide-react'
 import { catalogUrl, englishSite } from '../lib/site-language'
+import { attachCatalogSuggestions } from '../lib/catalog-suggestions'
 
 export function CatalogSearch({ english = englishSite }: { english?: boolean }) {
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (form.current) return attachCatalogSuggestions(form.current)
+  }, [english])
   return (
     <form
+      ref={form}
       className="catalog-search"
       role="search"
       action={catalogUrl(english) + '#musicas'}

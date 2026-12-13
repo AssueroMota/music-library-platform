@@ -232,6 +232,7 @@ function Song({ score }: { score: ScorePage }) {
         data-song-preview={score.id}
         data-song-title={score.title}
         data-has-score={score.hasScore}
+        data-song-pending=""
       >
         <p className="song-score-loading" role="status">Preparando partitura…</p>
       </section>
@@ -334,6 +335,16 @@ function renderPage(
     ),
     body: renderToStaticMarkup(
       <>
+        {score && (
+          <>
+            <div className="song-opening-screen" role="status" data-nosnippet="">
+              <p className="song-score-loading">Preparando partitura…</p>
+            </div>
+            <noscript>
+              <style>{'body:has([data-song-pending]) { overflow: visible !important } .song-opening-screen { display: none !important } .song-page-material { display: none }'}</style>
+            </noscript>
+          </>
+        )}
         <a className="skip" href="#conteudo">
           {english ? 'Skip to content' : 'Pular para o conteúdo'}
         </a>
@@ -411,16 +422,18 @@ function renderSongPage(score: ScorePage) {
   const format = score.hasScore ? 'partitura para violino' : 'partitura guiada para violino'
   const alternateTitle = score.alternateTitle ? ` (${score.alternateTitle})` : ''
   const attribution = score.artist ? `, de ${score.artist},` : ''
-  const description = `Conheça ${score.title}${alternateTitle}${attribution} no violino. ${availableFormats(score).join(', ')} na Music Library.`
+  const description = score.hasScore
+    ? `Abra a partitura de ${score.title}${alternateTitle} para violino${score.artist ? `, de ${score.artist}` : ''}${score.hasPlayback ? ', com playback para tocar junto' : ''}. Veja a primeira música grátis na Music Library.`
+    : `Acompanhe ${score.title}${alternateTitle}${attribution} no violino com a partitura guiada em vídeo na Music Library.`
   return {
     ...renderPage(
       songPath(score),
-      `${score.title}${score.artist ? ` (${score.artist})` : ''} – ${format}${score.hasPlayback ? ' com playback' : ''}`,
+      `${score.title}${score.artist ? ` – ${score.artist}` : ''} | ${format}${score.hasPlayback ? ' com playback' : ''}`,
       description,
     <Song score={score} />,
       score,
     ),
-    englishDescription: `${score.title}${score.artist ? ` by ${score.artist}` : ''} on Music Library. See which violin formats are available and how to access them.`,
+    englishDescription: `${score.title}${score.artist ? ` by ${score.artist}` : ''} ${score.hasScore ? 'violin sheet music' : 'violin play-along score video'}${score.hasPlayback ? ' with a backing track' : ''}. Open your first song free on Music Library.`,
   }
 }
 
