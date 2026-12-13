@@ -207,23 +207,23 @@ function PublicSample({ english = false }: { english?: boolean }) {
   )
 }
 
-function Song({ score, heading }: { score: ScorePage; heading: string }) {
+function Song({ score }: { score: ScorePage }) {
   const related = scorePages
     .filter((item) => item !== score && item.style === score.style)
     .slice(0, 3)
   return (
     <article>
-      <header className="intro">
-        <h1>{heading}</h1>
-        <p className="score-artist">
-          {score.artist ? `${score.artist} · ` : ''}
-          {score.style}
-        </p>
-        {score.introduction && <p>{score.introduction}</p>}
+      <header className="song-page-heading">
+        <h1>{score.title}</h1>
+        {score.artist && <p>{score.artist}</p>}
       </header>
-      <section data-song-preview={score.id} data-song-title={score.title} />
+      <section className="song-page-material" data-song-preview={score.id} data-song-title={score.title}>
+        <p role="status">Preparando partitura…</p>
+      </section>
       <section aria-labelledby="formatos">
         <h2 id="formatos">Onde encontrar a música</h2>
+        <p className="score-artist">{score.style}</p>
+        {score.introduction && <p>{score.introduction}</p>}
         <ul className="steps">
           {score.hasScore && (
             <li>
@@ -400,7 +400,6 @@ function renderCatalogPage(english = false) {
 
 function renderSongPage(score: ScorePage) {
   const format = score.hasScore ? 'partitura para violino' : 'partitura guiada para violino'
-  const heading = `${score.title} – ${format}`
   const alternateTitle = score.alternateTitle ? ` (${score.alternateTitle})` : ''
   const attribution = score.artist ? `, de ${score.artist},` : ''
   const description = score.practice
@@ -411,7 +410,7 @@ function renderSongPage(score: ScorePage) {
       songPath(score),
       `${score.title}${score.artist ? ` (${score.artist})` : ''} – ${format}${score.hasPlayback ? ' com playback' : ''}`,
       description,
-      <Song score={score} heading={heading} />,
+    <Song score={score} />,
       score,
     ),
     englishDescription: score.practice

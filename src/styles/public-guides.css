@@ -196,6 +196,17 @@ html:has(.catalog-header) {
 .intro .score-artist {
   font-weight: 650;
 }
+.song-page-heading h1 {
+  max-width: none;
+  font-size: clamp(1.75rem, 4vw, 2.6rem);
+}
+.song-page-heading p {
+  margin-block: 0.25rem 0;
+}
+article > .song-page-material {
+  min-height: 6rem;
+  margin-block-start: 1rem;
+}
 .score-demo img {
   display: block;
   width: min(100%, 24rem);

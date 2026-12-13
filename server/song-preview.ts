@@ -51,6 +51,7 @@ export async function openSongPreview(
       return [{ title: asset.title, key: asset.storageKey, format }]
     return []
   })
+  files.sort((a, b) => Number(a.format === 'mp4') - Number(b.format === 'mp4'))
   const playback = song.hasPlayback ? matching.find((asset) => asset.kind === 'audio') : undefined
   if (!files.length) throw new AppError(404, 'SONG_UNAVAILABLE', 'Música indisponível.')
 
@@ -62,14 +63,15 @@ export async function openSongPreview(
     checkSelection(await selection())
   }
 
-  return {
-    files: await Promise.all(
+  const [signedFiles, signedPlayback] = await Promise.all([
+    Promise.all(
       files.map(async ({ title, key, format }) => ({
         title,
         format,
         url: await providers.signedView(key),
       })),
     ),
-    playback: playback ? await providers.signedView(playback.storageKey) : null,
-  }
+    playback ? providers.signedView(playback.storageKey) : null,
+  ])
+  return { files: signedFiles, playback: signedPlayback }
 }

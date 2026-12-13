@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { SongPreview } from '../shared/song-preview'
 import { api, ApiError, LIBRARY_REQUEST_TIMEOUT_MS } from './lib/api'
@@ -36,7 +36,7 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
       return false
     }
   })
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true)
   const [materials, setMaterials] = useState<SongPreview | null>(null)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(0)
@@ -51,7 +51,7 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
     [english],
   )
 
-  async function open() {
+  const open = useCallback(async () => {
     setBusy(true)
     setError('')
     try {
@@ -70,21 +70,18 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
       setMaterials(result)
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === 'PREVIEW_ALREADY_SELECTED') setLocked(true)
-      else
-        setError(
-          text(
-            'Não foi possível abrir a música. Verifique se o navegador permite salvar dados e tente novamente.',
-            'Could not open the song. Check that browser storage is allowed and try again.',
-          ),
-        )
+      else setError(english ? 'Could not open the song.' : 'Não foi possível abrir a música.')
     } finally {
       setBusy(false)
     }
-  }
+  }, [english, id])
+
+  useEffect(() => {
+    if (!locked) void open()
+  }, [locked, open])
 
   return (
     <div className="song-preview">
-      <h2>{text('Toque uma música grátis', 'Play one song for free')}</h2>
       {locked ? (
         <>
           <p>
@@ -99,31 +96,22 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
         </>
       ) : (
         <>
-          {!materials && (
-            <p>
-              {text(
-                'Escolha uma música para abrir a partitura completa e ouvir o playback, quando disponível. Sua escolha fica salva neste navegador.',
-                'Pick one song to open the full score and hear its backing track when available. Your choice is saved in this browser.',
-              )}
-            </p>
+          {busy && <p role="status">{text('Abrindo material…', 'Loading music…')}</p>}
+          {error && !busy && (
+            <div>
+              <p role="alert">{error}</p>
+              <button className="action" type="button" onClick={() => void open()}>
+                {text('Tentar novamente', 'Try again')}
+              </button>
+            </div>
           )}
-          {(!materials || error) && (
-            <button className="action" type="button" disabled={busy} onClick={() => void open()}>
-              {busy
-                ? text('Abrindo música…', 'Opening song…')
-                : error
-                  ? text('Tentar novamente', 'Try again')
-                  : text('Escolher esta música grátis', 'Choose this free song')}
-            </button>
-          )}
-          {error && <p role="alert">{error}</p>}
           {materials?.playback && (
             <>
-              <h3>Playback</h3>
+              <h2>Playback</h2>
               <audio
                 key={materials.playback}
                 controls
-                preload="none"
+                preload="auto"
                 src={materials.playback}
                 aria-label={`Playback — ${title}`}
                 onError={mediaError}
@@ -172,6 +160,8 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
 export function mountSongPreview(element: HTMLElement) {
   const { songPreview, songTitle } = element.dataset
   if (songPreview && songTitle) {
-    createRoot(element).render(<SongPreviewPanel id={songPreview} title={songTitle} />)
+    const root = createRoot(element)
+    root.render(<SongPreviewPanel id={songPreview} title={songTitle} />)
+    return root
   }
 }
