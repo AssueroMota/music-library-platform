@@ -49,12 +49,14 @@ function SongPreviewPanel({
   const [materials, setMaterials] = useState<SongPreview | null>(null)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(0)
+  const [loadedImage, setLoadedImage] = useState<string>()
   const [expanded, setExpanded] = useState(false)
   const audio = useRef<HTMLAudioElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
   const played = useRef(false)
   const playback = materials?.playback
   const file = materials?.files[selected]
+  const loadingLabel = text('Preparando partitura…', 'Preparing sheet music…')
   const mediaError = useCallback(
     () =>
       setError(
@@ -128,7 +130,7 @@ function SongPreviewPanel({
         </>
       ) : (
         <>
-          {busy && <p role="status">{text('Abrindo material…', 'Loading music…')}</p>}
+          {busy && <p className="song-score-loading" role="status">{loadingLabel}</p>}
           {error && !busy && (
             <div>
               <p role="alert">{error}</p>
@@ -175,6 +177,7 @@ function SongPreviewPanel({
               </div>
               <div
                 className="song-material-score"
+                data-score-format={file.format}
                 onClick={(event) => {
                   if (
                     !expanded &&
@@ -187,12 +190,18 @@ function SongPreviewPanel({
                 }}
               >
                 {file?.format === 'png' && (
-                  <img
-                    className="song-score-image"
-                    src={file.url}
-                    alt={file.title}
-                    onError={mediaError}
-                  />
+                  <>
+                    {!error && loadedImage !== file.url && (
+                      <p className="song-score-loading" role="status">{loadingLabel}</p>
+                    )}
+                    <img
+                      className="song-score-image"
+                      src={file.url}
+                      alt={file.title}
+                      onLoad={() => setLoadedImage(file.url)}
+                      onError={mediaError}
+                    />
+                  </>
                 )}
                 {file?.format === 'mp4' && (
                   <video
@@ -206,14 +215,14 @@ function SongPreviewPanel({
                 )}
                 {file?.format === 'pdf' && (
                   <Suspense
-                    fallback={<p role="status">{text('Abrindo partitura…', 'Opening score…')}</p>}
+                    fallback={<p className="song-score-loading" role="status">{loadingLabel}</p>}
                   >
                     <ScorePdf
                       key={file.url}
                       url={file.url}
                       title={file.title}
                       onError={mediaError}
-                      fit="width"
+                      loadingLabel={loadingLabel}
                     />
                   </Suspense>
                 )}

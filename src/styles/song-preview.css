@@ -32,12 +32,6 @@
   max-width: 100%;
 }
 
-.song-preview .repertoire-pdf {
-  min-width: 0;
-  max-height: min(75vh, 900px);
-  overflow: auto;
-}
-
 .song-preview canvas {
   display: block;
   margin-inline: auto;
@@ -47,7 +41,8 @@
 .song-score-image {
   display: block;
   width: min(100%, 1000px);
-  height: auto;
+  height: 100%;
+  object-fit: contain;
   margin-inline: auto;
 }
 
@@ -107,18 +102,50 @@
   display: none;
 }
 .song-material-score {
+  position: relative;
   min-width: 0;
+}
+.song-material-score:is([data-score-format='pdf'], [data-score-format='png']) {
+  height: min(68dvh, 135vw, 850px);
+}
+.song-preview .repertoire-pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.song-preview .repertoire-pdf-controls {
+  flex: none;
+}
+.song-preview .repertoire-pdf {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.song-preview .repertoire-loading {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 3rem;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: #fff2e5;
+  color: #39251a;
+  font-weight: 700;
+  text-align: center;
 }
 .song-material-dialog:not(.is-expanded) :is(canvas, img) {
   cursor: zoom-in;
 }
 .song-material-dialog.is-expanded .song-material-score {
-  flex: 1 1 auto;
+  height: auto;
+  flex: 1 1 0;
   min-height: 0;
-  overflow: auto;
-}
-.song-material-dialog.is-expanded .repertoire-pdf {
-  max-height: none;
 }
 .song-material-playback {
   flex: none;

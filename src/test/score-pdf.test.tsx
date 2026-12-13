@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MemberRepertoire } from '../components/MemberRepertoire'
@@ -25,29 +25,40 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('fits the public PDF to the available width even when the initial viewport is short', async () => {
+it('fits the complete PDF page again when the viewing area changes', async () => {
+  let resize: (entries: unknown[]) => void = () => {}
   vi.stubGlobal(
     'ResizeObserver',
     class {
       report: (entries: unknown[]) => void
       constructor(report: (entries: unknown[]) => void) {
         this.report = report
+        resize = report
       }
       observe() {
-        this.report([{ contentRect: { width: 700, height: 120 } }])
+        this.report([{ contentRect: { width: 1000, height: 800 } }])
       }
       disconnect() {}
     },
   )
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
   const onError = vi.fn()
-  render(<ScorePdf url="/test.pdf" title="Perfect" onError={onError} fit="width" />)
+  render(<ScorePdf url="/test.pdf" title="Perfect" onError={onError} />)
+  expect(screen.getByRole('status')).toHaveTextContent('Preparando partitura')
   await waitFor(() =>
     expect(screen.getByRole('img', { name: 'Perfect — página 1' })).toHaveStyle({
-      width: '700px',
-      height: '933px',
+      width: '600px',
+      height: '800px',
     }),
   )
+  act(() => resize([{ contentRect: { width: 1000, height: 640 } }]))
+  await waitFor(() =>
+    expect(screen.getByRole('img', { name: 'Perfect — página 1' })).toHaveStyle({
+      width: '480px',
+      height: '640px',
+    }),
+  )
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
   expect(onError).not.toHaveBeenCalled()
 })
 

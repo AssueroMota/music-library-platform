@@ -233,7 +233,7 @@ function Song({ score }: { score: ScorePage }) {
         data-song-title={score.title}
         data-has-score={score.hasScore}
       >
-        <p role="status">Preparando partitura…</p>
+        <p className="song-score-loading" role="status">Preparando partitura…</p>
       </section>
       <section aria-labelledby="formatos">
         <h2 id="formatos">Onde encontrar a música</h2>

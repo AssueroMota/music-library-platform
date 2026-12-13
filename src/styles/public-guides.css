@@ -219,6 +219,35 @@ article > .song-page-material {
   min-height: 6rem;
   margin-block-start: 1rem;
 }
+.song-score-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  color: #39251a;
+  background: #fff2e5;
+  border-radius: 0.5rem;
+  font-weight: 700;
+}
+.song-score-loading::before {
+  content: '';
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  border: 2px solid #d8a88b;
+  border-top-color: #8a360f;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .song-score-loading::before,
+  .song-preview .repertoire-loading .checkout-spinner {
+    animation: song-score-spin 0.8s linear infinite;
+  }
+}
+@keyframes song-score-spin {
+  to { transform: rotate(1turn); }
+}
 .score-demo img {
   display: block;
   width: min(100%, 24rem);

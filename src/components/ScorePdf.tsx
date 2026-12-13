@@ -15,13 +15,13 @@ export function ScorePdf({
   title,
   onError,
   onLoad,
-  fit = 'page',
+  loadingLabel = 'Preparando partitura…',
 }: {
   url: string
   title: string
   onError: () => void
   onLoad?: () => void
-  fit?: 'page' | 'width'
+  loadingLabel?: string
 }) {
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [page, setPage] = useState(1)
@@ -57,15 +57,15 @@ export function ScorePdf({
   useEffect(() => {
     if (!viewport.current) return
     const observer = new ResizeObserver(([entry]) => {
-      const { width } = entry.contentRect
-      const height = fit === 'page' ? entry.contentRect.height : 0
+      const width = Math.floor(entry.contentRect.width)
+      const height = Math.floor(entry.contentRect.height)
       setBounds((previous) =>
         previous.width === width && previous.height === height ? previous : { width, height },
       )
     })
     observer.observe(viewport.current)
     return () => observer.disconnect()
-  }, [fit])
+  }, [])
 
   useEffect(() => {
     if (!document || !bounds.width || !sheet.current) return
@@ -74,7 +74,6 @@ export function ScorePdf({
     const canvas = window.document.createElement('canvas')
     canvas.setAttribute('role', 'img')
     canvas.setAttribute('aria-label', `${title} — página ${page}`)
-    sheet.current.replaceChildren(canvas)
     document
       .getPage(page)
       .then(async (pdfPage) => {
@@ -101,6 +100,7 @@ export function ScorePdf({
         await renderingTask.promise
         if (active) {
           canvas.dataset.rendered = 'true'
+          sheet.current?.replaceChildren(canvas)
           setRendering(false)
           onLoad?.()
         }
@@ -141,7 +141,7 @@ export function ScorePdf({
       )}
       {rendering && (
         <p role="status" className="repertoire-loading">
-          <LoaderCircle size={18} className="checkout-spinner" /> Preparando partitura…
+          <LoaderCircle size={18} className="checkout-spinner" /> {loadingLabel}
         </p>
       )}
       <div
