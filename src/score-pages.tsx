@@ -225,7 +225,12 @@ function Song({ score }: { score: ScorePage }) {
           <h1>{score.title}</h1>
           {score.artist && <p>{score.artist}</p>}
         </div>
-        <CatalogSearch english={false} />
+        <div className="song-catalog-actions">
+          <CatalogSearch english={false} />
+          <a className="song-catalog-link" href={catalogPath + '#musicas'}>
+            Ver todas as músicas
+          </a>
+        </div>
       </header>
       <section
         className="song-page-material"

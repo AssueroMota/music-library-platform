@@ -90,6 +90,7 @@ async function localizeEditorialPage(path, englishDescription) {
   }
   const songSearch = doc.querySelector('.song-page-heading form')
   if (songSearch) {
+    doc.querySelector('.song-catalog-link').textContent = 'Browse all songs'
     songSearch.setAttribute('action', englishLink(songSearch.getAttribute('action')))
     songSearch.setAttribute('aria-label', 'Search sheet music')
     const input = songSearch.querySelector('input')
