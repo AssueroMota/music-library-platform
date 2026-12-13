@@ -41,7 +41,7 @@ function englishLink(href) {
   return hash === undefined ? localized : `${localized}#${hash}`
 }
 
-async function localizeEditorialPage(path) {
+async function localizeEditorialPage(path, englishDescription) {
   const portuguesePath = `dist${path}.html`
   const original = await readFile(portuguesePath, 'utf8')
   const doc = new JSDOM(original).window.document
@@ -98,7 +98,8 @@ async function localizeEditorialPage(path) {
     if (property === 'og:url') meta.content = origin + '/en' + path
     else if (property === 'og:title') meta.content = doc.title
     else if (property === 'og:locale') meta.content = 'en_US'
-    else if (property === 'og:description' || !property) meta.content = translate(meta.content)
+    else if (property === 'og:description' || !property)
+      meta.content = englishDescription ?? translate(meta.content)
   }
   const schema = doc.querySelector('script[type="application/ld+json"]')
   const breadcrumbs = JSON.parse(schema.textContent)
@@ -249,7 +250,12 @@ try {
     ),
   ])
   await mkdir('dist/en' + catalogPath, { recursive: true })
-  await Promise.all(localizedEditorialPaths.map(localizeEditorialPage))
+  const pagesByPath = new Map(scorePages.map((page) => [page.path, page]))
+  await Promise.all(
+    localizedEditorialPaths.map((path) =>
+      localizeEditorialPage(path, pagesByPath.get(path)?.englishDescription),
+    ),
+  )
 } finally {
   if (dirname(await realpath(renderDirectory)) === cacheDirectory)
     await rm(renderDirectory, { recursive: true, force: true })

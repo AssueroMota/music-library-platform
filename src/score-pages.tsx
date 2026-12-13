@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { freeLibrary } from '../shared/free-library'
 import { violinDemonstration as demo } from './data/demonstration'
 import { scorePages, type ScorePage } from './data/score-pages'
-import { violinCatalog } from './data/catalog-songs'
 import { CatalogSearch } from './components/CatalogSearch'
 import { localizedStyle } from './lib/site-language'
 
@@ -64,7 +63,7 @@ function ScoreLinks({
 }
 
 function Catalog({ english }: { english: boolean }) {
-  const alphabeticalScores = [...violinCatalog].sort((first, second) =>
+  const alphabeticalScores = [...scorePages].sort((first, second) =>
     first.title.localeCompare(second.title, english ? 'en' : 'pt-BR'),
   )
   return (
@@ -103,10 +102,6 @@ function Catalog({ english }: { english: boolean }) {
         </p>
         <ul className="examples score-list catalog-results">
           {alphabeticalScores.map((song) => {
-            const details = scorePages.find(
-              (score) =>
-                score.title === song.title && (!song.artist || score.artist === song.artist),
-            )
             const style = localizedStyle(song.style, english)
             const format = availableFormats(song, english).join(' · ')
             return (
@@ -117,7 +112,7 @@ function Catalog({ english }: { english: boolean }) {
                   song.artist,
                   song.style,
                   style,
-                  details?.alternateTitle,
+                  song.alternateTitle,
                 ].join(' ')}
               >
                 <h3>
@@ -136,14 +131,12 @@ function Catalog({ english }: { english: boolean }) {
                 <p className="score-formats">{format}</p>
                 <div className="catalog-result-actions">
                   <span aria-hidden="true">{english ? 'View score ↗' : 'Ver partitura ↗'}</span>
-                  {details && (
-                    <a
-                      href={(english ? '/en' : '') + songPath(details)}
-                      aria-label={english ? `About ${song.title}` : `Sobre ${song.title}`}
-                    >
-                      {english ? 'About the song' : 'Sobre a música'}
-                    </a>
-                  )}
+                  <a
+                    href={(english ? '/en' : '') + songPath(song)}
+                    aria-label={english ? `About ${song.title}` : `Sobre ${song.title}`}
+                  >
+                    {english ? 'About the song' : 'Sobre a música'}
+                  </a>
                 </div>
               </li>
             )
@@ -235,7 +228,7 @@ function Song({ score, heading }: { score: ScorePage; heading: string }) {
           {score.artist ? `${score.artist} · ` : ''}
           {score.style}
         </p>
-        <p>{score.introduction}</p>
+        {score.introduction && <p>{score.introduction}</p>}
       </header>
       <section aria-labelledby="formatos">
         <h2 id="formatos">Onde encontrar a música</h2>
@@ -268,14 +261,16 @@ function Song({ score, heading }: { score: ScorePage; heading: string }) {
           </a>
         </section>
       )}
-      <section aria-labelledby="ensaio">
-        <h2 id="ensaio">Como ensaiar no violino</h2>
-        <ol className="steps">
-          {score.practice.map((tip) => (
-            <li key={tip}>{tip}</li>
-          ))}
-        </ol>
-      </section>
+      {score.practice && (
+        <section aria-labelledby="ensaio">
+          <h2 id="ensaio">Como ensaiar no violino</h2>
+          <ol className="steps">
+            {score.practice.map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ol>
+        </section>
+      )}
       <section className="next" aria-labelledby="acesso">
         <h2 id="acesso">Acesse o acervo da Music Library</h2>
         <a className="action" href={score.hasScore ? '/#planos' : '/#plano-complete'}>
@@ -426,14 +421,21 @@ function renderSongPage(score: ScorePage) {
   const heading = `${score.title} – ${format}`
   const alternateTitle = score.alternateTitle ? ` (${score.alternateTitle})` : ''
   const attribution = score.artist ? `, de ${score.artist},` : ''
-  const description = `Conheça ${score.title}${alternateTitle}${attribution} no violino. ${availableFormats(score).join(', ')} e dicas de ensaio na Music Library.`
-  return renderPage(
-    songPath(score),
-    `${score.title}${score.artist ? ` (${score.artist})` : ''} – ${format}${score.hasPlayback ? ' com playback' : ''}`,
-    description,
-    <Song score={score} heading={heading} />,
-    score,
-  )
+  const description = score.practice
+    ? `Conheça ${score.title}${alternateTitle}${attribution} no violino. ${availableFormats(score).join(', ')} e dicas de ensaio na Music Library.`
+    : `${score.title}${score.artist ? ` de ${score.artist}` : ''} na Music Library. Veja os formatos disponíveis para violino e como acessar o material.`
+  return {
+    ...renderPage(
+      songPath(score),
+      `${score.title}${score.artist ? ` (${score.artist})` : ''} – ${format}${score.hasPlayback ? ' com playback' : ''}`,
+      description,
+      <Song score={score} heading={heading} />,
+      score,
+    ),
+    englishDescription: score.practice
+      ? undefined
+      : `${score.title}${score.artist ? ` by ${score.artist}` : ''} on Music Library. See which violin formats are available and how to access them.`,
+  }
 }
 
 export function renderScorePage(path: string) {

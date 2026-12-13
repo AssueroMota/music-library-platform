@@ -117,4 +117,12 @@ export const publicRepertoire: readonly (readonly [string, string, string, boole
   ['Yesterday Once More', '', 'Pop internacional', true],
   ['You', '', 'Pop internacional', true],
   ['You Are Not Alone', 'Michael Jackson', 'Pop internacional', true],
+  ['A Bela e Fera', '', 'Trilha sonora', false],
+  ['A Whole New World', '', 'Trilha sonora', false],
+  ['Chuva de Arroz', 'Luan Santana', 'Sertanejo', false],
+  ['I See The Light', 'Disney Music', 'Trilha sonora', false],
+  ['Meu Tributo', '', 'Gospel', false],
+  ['Meu Universo', 'PG', 'Gospel', false],
+  ['River Flows In You', 'Yiruma', 'Clássicos & Trilhas', false],
+  ['Young & Beautiful', 'Lana Del Rey', 'Trilha sonora', false],
 ]

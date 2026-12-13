@@ -1,5 +1,4 @@
-import { guidedScores } from '../../shared/guided-scores'
-import { publicRepertoire } from '../../shared/public-repertoire'
+import { violinCatalog } from './catalog-songs'
 
 type ScoreNotes = {
   slug: string
@@ -326,26 +325,25 @@ const scoreNotes: readonly ScoreNotes[] = [
   },
 ]
 
-export type ScorePage = ScoreNotes & {
-  style: string
-  hasScore: boolean
-  hasPlayback: boolean
-  hasGuide: boolean
+export type ScorePage = (typeof violinCatalog)[number] & {
+  slug: string
+  alternateTitle?: string
+  introduction?: string
+  practice?: ScoreNotes['practice']
 }
 
-export const scorePages: readonly ScorePage[] = scoreNotes.map((notes) => {
-  const matches = ([title, artist]: readonly [string, string, ...unknown[]]) =>
-    title === notes.title && (!artist || artist === notes.artist)
-  const score = publicRepertoire.find(matches)
-  const guide = guidedScores.find(matches)
-  const style = score?.[2] ?? guide?.[2]
-  if (!style) throw new Error(`Missing public catalog metadata for ${notes.slug}`)
-
+export const scorePages: readonly ScorePage[] = violinCatalog.map((song) => {
+  const notes = scoreNotes.find(({ title, artist }) =>
+    title === song.title && (!song.artist || artist === song.artist),
+  )
   return {
     ...notes,
-    style,
-    hasScore: Boolean(score),
-    hasPlayback: Boolean(score?.[3]),
-    hasGuide: Boolean(guide),
+    ...song,
+    slug: notes?.slug ?? song.id.replace(/-{2,}/g, '-').replace(/-$/, ''),
   }
 })
+
+const slugs = new Set(scorePages.map(({ slug }) => slug))
+if (slugs.size !== scorePages.length || scoreNotes.some(({ slug }) => !slugs.has(slug))) {
+  throw new Error('Every violin score needs a unique page and existing score URLs must be preserved.')
+}
