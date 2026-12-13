@@ -117,3 +117,6 @@
   flex: none;
   background: inherit;
 }
+.song-material-dialog:not(.is-expanded) .song-material-playback {
+  order: -1;
+}
