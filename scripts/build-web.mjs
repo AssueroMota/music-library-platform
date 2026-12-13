@@ -92,6 +92,15 @@ async function localizeEditorialPage(path, englishDescription) {
     for (const element of doc.querySelectorAll(`[${attr}]`))
       element.setAttribute(attr, translate(element.getAttribute(attr)))
   }
+  const songSearch = doc.querySelector('.song-page-heading form')
+  if (songSearch) {
+    songSearch.setAttribute('action', englishLink(songSearch.getAttribute('action')))
+    songSearch.setAttribute('aria-label', 'Search sheet music')
+    const input = songSearch.querySelector('input')
+    input.placeholder = 'Song or artist'
+    input.setAttribute('aria-label', 'Search by song or artist')
+    songSearch.querySelector('button').setAttribute('aria-label', 'Search the catalog')
+  }
   doc.querySelector('link[rel=canonical]').href = origin + '/en' + path
   for (const meta of doc.querySelectorAll('meta[name=description], meta[property^="og:"]')) {
     const property = meta.getAttribute('property')

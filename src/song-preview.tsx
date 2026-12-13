@@ -1,14 +1,15 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { SongPreview } from '../shared/song-preview'
 import { api, ApiError, LIBRARY_REQUEST_TIMEOUT_MS } from './lib/api'
+import { StudyDialog } from './components/StudyDialog'
 import './styles/song-preview.css'
 
-const ScorePdf = lazy(() =>
+const loadScorePdf = () =>
   import('./components/ScorePdf').then(({ ScorePdf }) => ({
     default: ScorePdf,
-  })),
-)
+  }))
+const ScorePdf = lazy(loadScorePdf)
 const visitorKey = 'music-library:preview-visitor'
 const selectionKey = 'music-library:preview-song'
 
@@ -25,7 +26,15 @@ function visitorId() {
     : Promise.resolve(readOrCreate())
 }
 
-function SongPreviewPanel({ id, title }: { id: string; title: string }) {
+function SongPreviewPanel({
+  id,
+  title,
+  hasScore,
+}: {
+  id: string
+  title: string
+  hasScore: boolean
+}) {
   const english = document.documentElement.lang === 'en'
   const text = (pt: string, en: string) => (english ? en : pt)
   const [locked, setLocked] = useState(() => {
@@ -40,6 +49,11 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
   const [materials, setMaterials] = useState<SongPreview | null>(null)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(0)
+  const [expanded, setExpanded] = useState(false)
+  const audio = useRef<HTMLAudioElement>(null)
+  const expandButton = useRef<HTMLButtonElement>(null)
+  const played = useRef(false)
+  const playback = materials?.playback
   const file = materials?.files[selected]
   const mediaError = useCallback(
     () =>
@@ -56,7 +70,7 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
     setError('')
     try {
       const visitor = await visitorId()
-      const result = await api<SongPreview>(
+      const request = api<SongPreview>(
         '/song-preview',
         {
           method: 'POST',
@@ -65,6 +79,8 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
         },
         LIBRARY_REQUEST_TIMEOUT_MS,
       )
+      if (hasScore) void loadScorePdf().catch(() => {})
+      const result = await request
       localStorage.setItem(selectionKey, id)
       setSelected(0)
       setMaterials(result)
@@ -74,11 +90,27 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
     } finally {
       setBusy(false)
     }
-  }, [english, id])
+  }, [english, hasScore, id])
 
   useEffect(() => {
     if (!locked) void open()
   }, [locked, open])
+
+  useEffect(() => {
+    if (!playback) return
+    const timer = window.setTimeout(
+      () => {
+        if (!played.current) void audio.current?.play()?.catch(() => {})
+      },
+      Math.max(0, 5000 - performance.now()),
+    )
+    return () => window.clearTimeout(timer)
+  }, [playback])
+
+  function closeScore() {
+    setExpanded(false)
+    requestAnimationFrame(() => expandButton.current?.focus({ preventScroll: true }))
+  }
 
   return (
     <div className="song-preview">
@@ -105,51 +137,98 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
               </button>
             </div>
           )}
-          {materials?.playback && (
-            <>
-              <h2>Playback</h2>
-              <audio
-                key={materials.playback}
-                controls
-                preload="auto"
-                src={materials.playback}
-                aria-label={`Playback — ${title}`}
-                onError={mediaError}
-              />
-            </>
-          )}
-          {materials && materials.files.length > 1 && (
-            <label>
-              {text('Partitura', 'Score')}
-              <select
-                value={selected}
-                onChange={(event) => setSelected(Number(event.target.value))}
-              >
-                {materials.files.map((item, index) => (
-                  <option key={item.url} value={index}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {file?.format === 'png' && <img src={file.url} alt={file.title} onError={mediaError} />}
-          {file?.format === 'mp4' && (
-            <video
-              src={file.url}
-              controls
-              playsInline
-              preload="metadata"
-              aria-label={file.title}
-              onError={mediaError}
-            />
-          )}
-          {file?.format === 'pdf' && (
-            <Suspense
-              fallback={<p role="status">{text('Abrindo partitura…', 'Opening score…')}</p>}
+          {file && (
+            <StudyDialog
+              title={title}
+              label={text(`Partitura de ${title}`, `Score for ${title}`)}
+              closeLabel={text('Fechar partitura ampliada', 'Close enlarged score')}
+              className={expanded ? 'song-material-dialog is-expanded' : 'song-material-dialog'}
+              expanded={expanded}
+              onClose={closeScore}
             >
-              <ScorePdf key={file.url} url={file.url} title={file.title} onError={mediaError} />
-            </Suspense>
+              <div className="song-material-toolbar">
+                {!expanded && file.format !== 'mp4' && (
+                  <button
+                    ref={expandButton}
+                    className="action"
+                    type="button"
+                    onClick={() => setExpanded(true)}
+                  >
+                    {text('Ampliar partitura', 'Enlarge score')}
+                  </button>
+                )}
+                {materials && materials.files.length > 1 && (
+                  <label>
+                    {text('Partitura', 'Score')}
+                    <select
+                      value={selected}
+                      onChange={(event) => setSelected(Number(event.target.value))}
+                    >
+                      {materials.files.map((item, index) => (
+                        <option key={item.url} value={index}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <div
+                className="song-material-score"
+                onClick={(event) => {
+                  if (
+                    !expanded &&
+                    event.target instanceof Element &&
+                    event.target.matches('canvas, img') &&
+                    !window.getSelection()?.toString()
+                  ) {
+                    setExpanded(true)
+                  }
+                }}
+              >
+                {file?.format === 'png' && (
+                  <img src={file.url} alt={file.title} onError={mediaError} />
+                )}
+                {file?.format === 'mp4' && (
+                  <video
+                    src={file.url}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    aria-label={file.title}
+                    onError={mediaError}
+                  />
+                )}
+                {file?.format === 'pdf' && (
+                  <Suspense
+                    fallback={<p role="status">{text('Abrindo partitura…', 'Opening score…')}</p>}
+                  >
+                    <ScorePdf
+                      key={file.url}
+                      url={file.url}
+                      title={file.title}
+                      onError={mediaError}
+                    />
+                  </Suspense>
+                )}
+              </div>
+              {playback && (
+                <div className="song-material-playback">
+                  <h2>Playback</h2>
+                  <audio
+                    ref={audio}
+                    controls
+                    preload="auto"
+                    src={playback}
+                    aria-label={`Playback — ${title}`}
+                    onPlay={() => {
+                      played.current = true
+                    }}
+                    onError={mediaError}
+                  />
+                </div>
+              )}
+            </StudyDialog>
           )}
         </>
       )}
@@ -158,10 +237,12 @@ function SongPreviewPanel({ id, title }: { id: string; title: string }) {
 }
 
 export function mountSongPreview(element: HTMLElement) {
-  const { songPreview, songTitle } = element.dataset
+  const { songPreview, songTitle, hasScore } = element.dataset
   if (songPreview && songTitle) {
     const root = createRoot(element)
-    root.render(<SongPreviewPanel id={songPreview} title={songTitle} />)
+    root.render(
+      <SongPreviewPanel id={songPreview} title={songTitle} hasScore={hasScore === 'true'} />,
+    )
     return root
   }
 }

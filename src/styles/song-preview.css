@@ -43,3 +43,77 @@
   max-width: 100%;
   height: auto;
 }
+
+.song-material-dialog {
+  position: static;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.song-material-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.song-material-dialog .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.song-material-dialog.is-expanded {
+  position: fixed;
+  inset: 0;
+  width: min(100%, 76rem);
+  height: 100%;
+  max-height: 100%;
+  margin: auto;
+  padding: 0.65rem;
+  background: #fff;
+  color: #161b26;
+}
+.song-material-dialog::backdrop {
+  background: rgb(10 14 24 / 85%);
+}
+.song-material-dialog .repertoire-study-close {
+  align-self: end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.song-material-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.song-material-toolbar:empty {
+  display: none;
+}
+.song-material-score {
+  min-width: 0;
+}
+.song-material-dialog:not(.is-expanded) :is(canvas, img) {
+  cursor: zoom-in;
+}
+.song-material-dialog.is-expanded .song-material-score {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.song-material-dialog.is-expanded .repertoire-pdf {
+  max-height: none;
+}
+.song-material-playback {
+  flex: none;
+  background: inherit;
+}

@@ -221,10 +221,18 @@ function Song({ score }: { score: ScorePage }) {
   return (
     <article>
       <header className="song-page-heading">
-        <h1>{score.title}</h1>
-        {score.artist && <p>{score.artist}</p>}
+        <div>
+          <h1>{score.title}</h1>
+          {score.artist && <p>{score.artist}</p>}
+        </div>
+        <CatalogSearch english={false} />
       </header>
-      <section className="song-page-material" data-song-preview={score.id} data-song-title={score.title}>
+      <section
+        className="song-page-material"
+        data-song-preview={score.id}
+        data-song-title={score.title}
+        data-has-score={score.hasScore}
+      >
         <p role="status">Preparando partitura…</p>
       </section>
       <section aria-labelledby="formatos">

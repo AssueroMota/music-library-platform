@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { mountSongPreview } from '../song-preview'
 
@@ -10,6 +10,9 @@ it('opens the first song without interaction and locks a different song', async 
     }),
   )
   const element = document.createElement('section')
+  const start = vi.spyOn(performance, 'now').mockReturnValue(0)
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  vi.useFakeTimers()
   document.body.append(element)
   element.dataset.songPreview = 'perfect--ed-sheeran'
   element.dataset.songTitle = 'Perfect'
@@ -18,9 +21,24 @@ it('opens the first song without interaction and locks a different song', async 
     await act(async () => {
       root = mountSongPreview(element)
     })
-    expect(await screen.findByRole('img', { name: 'Perfect' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Playback — Perfect')).toHaveAttribute('preload', 'auto')
+    const score = screen.getByRole('img', { name: 'Perfect' })
+    const player = screen.getByLabelText('Playback — Perfect')
+    expect(player).toHaveAttribute('preload', 'auto')
     expect(request).toHaveBeenCalledTimes(1)
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog')
+    dialog.showModal = () => {
+      dialog.open = true
+    }
+    dialog.close = () => {
+      dialog.open = false
+    }
+    fireEvent.click(score)
+    expect(screen.getByRole('button', { name: 'Fechar partitura ampliada' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Playback — Perfect')).toBe(player)
+    act(() => vi.advanceTimersByTime(4999))
+    expect(play).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(play).toHaveBeenCalledTimes(1)
 
     act(() => root?.unmount())
     element.dataset.songPreview = 'river-flows-in-you--yiruma'
@@ -35,5 +53,8 @@ it('opens the first song without interaction and locks a different song', async 
     element.remove()
     localStorage.clear()
     request.mockRestore()
+    start.mockRestore()
+    play.mockRestore()
+    vi.useRealTimers()
   }
 })
