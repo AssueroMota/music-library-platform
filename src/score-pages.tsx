@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { violinDemonstration as demo } from './data/demonstration'
 import { scorePages, type ScorePage } from './data/score-pages'
 import { CatalogSearch } from './components/CatalogSearch'
+import { publicEnv } from './lib/public-env'
 import { localizedStyle } from './lib/site-language'
 
 const origin = 'https://www.partiturasebases.com.br'
@@ -13,6 +14,12 @@ const catalogName = 'Partituras para violino'
 const englishCatalogName = 'Violin sheet music'
 const logo = '/images/music-library-violinista-transparent.png'
 const image = `${origin}/images/violin-cover.jpg`
+const mediaOrigins = new Set(
+  [import.meta.env.VITE_API_URL, import.meta.env.VITE_SUPABASE_URL].flatMap((value) => {
+    const url = URL.parse(publicEnv(value))
+    return url?.protocol === 'https:' ? [url.origin] : []
+  }),
+)
 
 const songPath = (score: ScorePage) => `${catalogPath}/${score.slug}`
 
@@ -307,6 +314,9 @@ function renderPage(
       <>
         <title>{title}</title>
         <meta name="description" content={description} />
+        {score && [...mediaOrigins].map((href) => (
+          <link key={href} rel="preconnect" href={href} crossOrigin="anonymous" />
+        ))}
         <link rel="canonical" href={url} />
         {!score && (
           <>
