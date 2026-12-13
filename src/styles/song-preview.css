@@ -73,24 +73,96 @@
 .song-material-dialog.is-expanded {
   position: fixed;
   inset: 0;
-  width: min(100%, 76rem);
-  height: 100%;
-  max-height: 100%;
+  width: min(calc(100% - 1.5rem), 82rem);
+  height: calc(100% - 1.5rem);
+  max-height: none;
   margin: auto;
-  padding: 0.65rem;
-  background: #fff;
-  color: #161b26;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid #454754;
+  border-radius: 1rem;
+  background: #181b25;
+  color: #f9f7f2;
+  box-shadow: 0 1.5rem 5rem #0008;
 }
 .song-material-dialog::backdrop {
-  background: rgb(10 14 24 / 85%);
+  background: rgb(9 12 19 / 91%);
 }
 .song-material-dialog .repertoire-study-close {
-  align-self: end;
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0.55rem;
+  inset-inline-end: 0.75rem;
   display: grid;
   place-items: center;
   width: 44px;
-  min-height: 36px;
+  min-height: 44px;
+  border: 1px solid #626574;
+  border-radius: 0.6rem;
+  background: #292d39;
+  color: inherit;
   cursor: pointer;
+}
+.song-material-dialog .repertoire-study-close:hover {
+  background: #393e4c;
+}
+.song-study-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  min-height: 3.85rem;
+  padding: 0.5rem 4.25rem 0.5rem 1.25rem;
+  box-sizing: border-box;
+  border-bottom: 1px solid #3c3f4d;
+}
+.song-study-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.song-study-fit {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid #454958;
+  border-radius: 0.65rem;
+  background: #11141c;
+}
+.song-study-fit button,
+.is-expanded .repertoire-page-navigation button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding-inline: 0.65rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.83rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.song-study-fit button[aria-pressed='true'] {
+  background: #ffb681;
+  color: #291a11;
+  font-weight: 700;
+}
+.song-study-fit button[aria-pressed='false']:hover,
+.is-expanded .repertoire-page-navigation button:not(:disabled):hover {
+  background: #343845;
+}
+.is-expanded .repertoire-page-navigation button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .song-material-toolbar {
   display: flex;
@@ -100,6 +172,9 @@
 }
 .song-material-toolbar:empty {
   display: none;
+}
+.is-expanded .song-material-toolbar:not(:empty) {
+  padding: 0.4rem 1.25rem;
 }
 .song-material-score {
   position: relative;
@@ -146,6 +221,24 @@
   height: auto;
   flex: 1 1 0;
   min-height: 0;
+  padding: 0.5rem clamp(0.35rem, 2vw, 1.5rem);
+  background: #222632;
+}
+.is-expanded .repertoire-page-navigation {
+  justify-content: center;
+  margin-bottom: 0.35rem;
+}
+.is-expanded canvas {
+  background: #fff;
+  box-shadow: 0 0.3rem 1rem #0005;
+}
+.is-expanded [data-fit='width'] .repertoire-pdf,
+.is-expanded [data-fit='width'][data-score-format='png'] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.is-expanded [data-fit='width'] .song-score-image {
+  height: auto;
 }
 .song-material-playback {
   flex: none;
@@ -153,4 +246,38 @@
 }
 .song-material-dialog:not(.is-expanded) .song-material-playback {
   order: -1;
+}
+.is-expanded .song-material-playback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.55rem 1rem max(0.55rem, env(safe-area-inset-bottom));
+  border-top: 1px solid #3c3f4d;
+}
+@media (max-width: 560px) {
+  .song-material-dialog.is-expanded {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .song-study-header {
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    padding-inline-start: 0.65rem;
+  }
+  .song-study-title {
+    flex-basis: 100%;
+  }
+  .song-study-fit button {
+    min-height: 36px;
+  }
+  .is-expanded .song-material-playback {
+    gap: 0.45rem;
+    padding-inline: 0.65rem;
+  }
+  .is-expanded .song-material-playback audio {
+    min-width: 0;
+  }
 }

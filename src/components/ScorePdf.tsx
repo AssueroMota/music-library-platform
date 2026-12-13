@@ -16,12 +16,14 @@ export function ScorePdf({
   onError,
   onLoad,
   loadingLabel = 'Preparando partitura…',
+  fit = 'page',
 }: {
   url: string
   title: string
   onError: () => void
   onLoad?: () => void
   loadingLabel?: string
+  fit?: 'page' | 'width'
 }) {
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null)
   const [page, setPage] = useState(1)
@@ -55,17 +57,19 @@ export function ScorePdf({
   }, [url, onError])
 
   useEffect(() => {
-    if (!viewport.current) return
+    const element = viewport.current
+    if (!element) return
+    element.scrollTop = 0
     const observer = new ResizeObserver(([entry]) => {
       const width = Math.floor(entry.contentRect.width)
-      const height = Math.floor(entry.contentRect.height)
+      const height = fit === 'width' ? 0 : Math.floor(entry.contentRect.height)
       setBounds((previous) =>
         previous.width === width && previous.height === height ? previous : { width, height },
       )
     })
-    observer.observe(viewport.current)
+    observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+  }, [fit])
 
   useEffect(() => {
     if (!document || !bounds.width || !sheet.current) return

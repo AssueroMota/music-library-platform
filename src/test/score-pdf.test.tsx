@@ -41,9 +41,11 @@ it('fits the complete PDF page again when the viewing area changes', async () =>
       disconnect() {}
     },
   )
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    {} as CanvasRenderingContext2D,
+  )
   const onError = vi.fn()
-  render(<ScorePdf url="/test.pdf" title="Perfect" onError={onError} />)
+  const { rerender } = render(<ScorePdf url="/test.pdf" title="Perfect" onError={onError} />)
   expect(screen.getByRole('status')).toHaveTextContent('Preparando partitura')
   await waitFor(() =>
     expect(screen.getByRole('img', { name: 'Perfect — página 1' })).toHaveStyle({
@@ -59,6 +61,13 @@ it('fits the complete PDF page again when the viewing area changes', async () =>
     }),
   )
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  rerender(<ScorePdf url="/test.pdf" title="Perfect" onError={onError} fit="width" />)
+  await waitFor(() =>
+    expect(screen.getByRole('img', { name: 'Perfect — página 1' })).toHaveStyle({
+      width: '1000px',
+      height: '1333px',
+    }),
+  )
   expect(onError).not.toHaveBeenCalled()
 })
 

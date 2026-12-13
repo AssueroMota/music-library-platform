@@ -37,6 +37,13 @@ it('opens the first song without interaction and locks a different song', async 
     }
     fireEvent.click(score)
     expect(screen.getByRole('button', { name: 'Fechar partitura ampliada' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Página inteira', pressed: true }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+    expect(score.closest('[data-fit]')).toHaveAttribute('data-fit', 'width')
+    fireEvent.click(screen.getByRole('button', { name: 'Página inteira' }))
+    expect(score.closest('[data-fit]')).toHaveAttribute('data-fit', 'page')
     expect(screen.getByLabelText('Playback — Perfect')).toBe(player)
     act(() => vi.advanceTimersByTime(4999))
     expect(play).not.toHaveBeenCalled()

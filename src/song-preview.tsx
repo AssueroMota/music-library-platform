@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Scan, ZoomIn } from 'lucide-react'
 import type { SongPreview } from '../shared/song-preview'
 import { api, ApiError, LIBRARY_REQUEST_TIMEOUT_MS } from './lib/api'
 import { StudyDialog } from './components/StudyDialog'
@@ -51,12 +52,14 @@ function SongPreviewPanel({
   const [selected, setSelected] = useState(0)
   const [loadedImage, setLoadedImage] = useState<string>()
   const [expanded, setExpanded] = useState(false)
+  const [zoomed, setZoomed] = useState(false)
   const audio = useRef<HTMLAudioElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
   const played = useRef(false)
   const playback = materials?.playback
   const file = materials?.files[selected]
   const loadingLabel = text('Preparando partitura…', 'Preparing sheet music…')
+  const fit = expanded && zoomed ? 'width' : 'page'
   const mediaError = useCallback(
     () =>
       setError(
@@ -110,6 +113,7 @@ function SongPreviewPanel({
   }, [playback])
 
   function closeScore() {
+    setZoomed(false)
     setExpanded(false)
     requestAnimationFrame(() => expandButton.current?.focus({ preventScroll: true }))
   }
@@ -130,7 +134,11 @@ function SongPreviewPanel({
         </>
       ) : (
         <>
-          {busy && <p className="song-score-loading" role="status">{loadingLabel}</p>}
+          {busy && (
+            <p className="song-score-loading" role="status">
+              {loadingLabel}
+            </p>
+          )}
           {error && !busy && (
             <div>
               <p role="alert">{error}</p>
@@ -148,6 +156,27 @@ function SongPreviewPanel({
               expanded={expanded}
               onClose={closeScore}
             >
+              {expanded && (
+                <header className="song-study-header">
+                  <p className="song-study-title">{title}</p>
+                  {file.format !== 'mp4' && (
+                    <div
+                      className="song-study-fit"
+                      role="group"
+                      aria-label={text('Tamanho da partitura', 'Score size')}
+                    >
+                      <button type="button" aria-pressed={!zoomed} onClick={() => setZoomed(false)}>
+                        <Scan size={16} aria-hidden="true" />
+                        {text('Página inteira', 'Fit page')}
+                      </button>
+                      <button type="button" aria-pressed={zoomed} onClick={() => setZoomed(true)}>
+                        <ZoomIn size={16} aria-hidden="true" />
+                        {text('Zoom', 'Zoom')}
+                      </button>
+                    </div>
+                  )}
+                </header>
+              )}
               <div className="song-material-toolbar">
                 {!expanded && file.format !== 'mp4' && (
                   <button
@@ -178,6 +207,7 @@ function SongPreviewPanel({
               <div
                 className="song-material-score"
                 data-score-format={file.format}
+                data-fit={fit}
                 onClick={(event) => {
                   if (
                     !expanded &&
@@ -192,7 +222,9 @@ function SongPreviewPanel({
                 {file?.format === 'png' && (
                   <>
                     {!error && loadedImage !== file.url && (
-                      <p className="song-score-loading" role="status">{loadingLabel}</p>
+                      <p className="song-score-loading" role="status">
+                        {loadingLabel}
+                      </p>
                     )}
                     <img
                       className="song-score-image"
@@ -215,7 +247,11 @@ function SongPreviewPanel({
                 )}
                 {file?.format === 'pdf' && (
                   <Suspense
-                    fallback={<p className="song-score-loading" role="status">{loadingLabel}</p>}
+                    fallback={
+                      <p className="song-score-loading" role="status">
+                        {loadingLabel}
+                      </p>
+                    }
                   >
                     <ScorePdf
                       key={file.url}
@@ -223,6 +259,7 @@ function SongPreviewPanel({
                       title={file.title}
                       onError={mediaError}
                       loadingLabel={loadingLabel}
+                      fit={fit}
                     />
                   </Suspense>
                 )}
