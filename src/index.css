@@ -758,6 +758,16 @@ em {
   line-height: 1.95;
   margin-block: 22px;
 }
+.info-dialog ul {
+  margin: 0 0 22px;
+  padding-inline-start: 20px;
+  color: #344861;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.info-dialog li + li {
+  margin-top: 8px;
+}
 .info-dialog .button {
   padding: 12px 23px;
   min-height: 45px;

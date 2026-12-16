@@ -4,9 +4,13 @@ import { X } from 'lucide-react'
 export function InfoDialog({
   info,
   onClose,
+  closeLabel = 'Fechar informações',
+  confirmLabel = 'Entendi',
 }: {
-  info: { title: string; text: string } | null
+  info: { title: string; text: string; items?: readonly string[] } | null
   onClose: () => void
+  closeLabel?: string
+  confirmLabel?: string
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -27,7 +31,7 @@ export function InfoDialog({
       }}
     >
       <div className="dialog-content">
-        <button className="dialog-close" aria-label="Fechar informações" onClick={onClose}>
+        <button className="dialog-close" aria-label={closeLabel} onClick={onClose}>
           <X size={21} />
         </button>
         <span className="eyebrow">
@@ -36,8 +40,15 @@ export function InfoDialog({
         </span>
         <h2 id={titleId}>{info?.title}</h2>
         <p>{info?.text}</p>
+        {info?.items && (
+          <ul>
+            {info.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
         <button className="button button-gold" onClick={onClose}>
-          Entendi
+          {confirmLabel}
         </button>
       </div>
     </dialog>

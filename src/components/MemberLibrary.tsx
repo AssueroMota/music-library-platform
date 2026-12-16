@@ -29,6 +29,7 @@ import { readPersonalAccess } from '../lib/library-access'
 import { PersonalLibraryAccess } from './PersonalLibraryAccess'
 import { Logo } from './BrandLogo'
 import { LibraryLoading } from './LibraryLoading'
+import { LibraryUpdates } from './LibraryUpdates'
 import { englishSite, languageUrl } from '../lib/site-language'
 const LibraryUpgrade = lazy(() =>
   import('./LibraryUpgrade').then((module) => ({ default: module.LibraryUpgrade })),
@@ -368,6 +369,9 @@ function MemberLibraryContent({
         <a className="checkout-back" href="/#planos">
           <ArrowLeft size={15} /> Voltar ao site
         </a>
+        {userId && !checking && data && !upgradeOpen && (
+          <LibraryUpdates key={userId} userId={userId} />
+        )}
         {upgradeOpen && session && (
           <Suspense fallback={<p role="status">Abrindo upgrade…</p>}>
             <LibraryUpgrade
