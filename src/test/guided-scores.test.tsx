@@ -182,6 +182,8 @@ it('filtra os dez vídeos dos Beatles por banda, combina estilo e busca e limpa 
   expect(screen.getByRole('button', { name: 'Assistir Yesterday' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Assistir Hey Jude' })).not.toBeInTheDocument()
   await user.selectOptions(screen.getByRole('combobox', { name: 'Estilo' }), 'Gospel')
+  expect(artist).toHaveValue('')
+  expect(within(artist).queryByRole('option', { name: 'The Beatles (10)' })).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Nenhum vídeo encontrado.' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Ver todos os vídeos' }))
   expect(artist).toHaveValue('')

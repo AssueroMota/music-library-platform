@@ -3,7 +3,7 @@ export const guidedScores = [
   ['All of Me', 'John Legend', 'Pop internacional'],
   ['Autumn Leaves', 'Joseph Kosma', 'Jazz'],
   ['Bésame Mucho', 'Consuelo Velázquez', 'Bolero'],
-  ['Bondade de Deus', '', 'Gospel'],
+  ['Bondade de Deus', 'Isaías Saad', 'Gospel'],
   ['Careless Whisper', 'George Michael', 'Pop internacional'],
   ['Bênçãos Que Não Têm Fim', 'Isadora Pompeo', 'Gospel'],
   ['Con te partirò', 'Andrea Bocelli', 'Clássicos & Trilhas'],

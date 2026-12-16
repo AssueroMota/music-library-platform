@@ -115,10 +115,10 @@ html:has(.checkout-page.member-page) {
   width: min(660px, calc(100% - 32px));
 }
 .library-upgrade-dialog .checkout-dialog-body {
-  padding: 46px 40px 32px;
+  padding: 28px 40px 26px;
 }
 .library-upgrade-dialog h2 {
-  margin-top: 16px;
+  margin-top: 8px;
   font-size: clamp(28px, 3.2vw, 36px);
   font-weight: 750;
   line-height: 1.2;
@@ -481,9 +481,6 @@ html:has(.checkout-page.member-page) {
   }
   .library-collection-nav button > svg {
     display: none;
-  }
-  .library-collection-nav button:nth-child(3) {
-    flex-basis: 100%;
   }
   .library-setlists-heading {
     flex-direction: column;

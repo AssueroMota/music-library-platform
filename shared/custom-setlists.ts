@@ -13,6 +13,12 @@ export interface CustomSetlist {
   status?: 'draft' | 'ready'
 }
 
+export interface CalendarSetlistEditor {
+  date: string
+  event?: CustomSetlist
+  mode: 'details' | 'songs' | 'reschedule'
+}
+
 export const SETLIST_TYPES = {
   personal: 'Setlist próprio',
   wedding: 'Casamento — cerimônia',

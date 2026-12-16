@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, Music2, Play, Search, Video, X } from 'lucide-react'
 import type { MemberAsset } from '../../shared/library'
-import { normalizeSearch } from '../data/library'
+import { artistCountsByStyle, normalizeSearch } from '../data/library'
 import { localizedStyle } from '../lib/site-language'
 import { LibrarySelect } from './LibrarySelect'
 import { ProtectedMedia } from './ProtectedMedia'
@@ -22,14 +22,13 @@ export function LibraryGuidedScores({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = videos.find((video) => video.id === selectedId)
   const styles = [...new Set(videos.map((video) => video.style).filter(Boolean))].sort()
-  const artists = [...new Set(videos.map((video) => video.artist).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, 'pt-BR'),
-  )
+  const artistCounts = artistCountsByStyle(videos, style)
+  const activeArtist = artistCounts.has(artist) ? artist : ''
   const filtered = videos
     .filter(
       (video) =>
         (!style || video.style === style) &&
-        (!artist || video.artist === artist) &&
+        (!activeArtist || video.artist === activeArtist) &&
         normalizeSearch(`${video.songTitle} ${video.title} ${video.artist}`).includes(
           normalizeSearch(search.trim()),
         ),
@@ -70,7 +69,11 @@ export function LibraryGuidedScores({
         <LibrarySelect
           label="Estilo"
           value={style}
-          onChange={(event) => setStyle(event.target.value)}
+          onChange={(event) => {
+            const nextStyle = event.target.value
+            setStyle(nextStyle)
+            if (!artistCountsByStyle(videos, nextStyle).has(artist)) setArtist('')
+          }}
         >
           <option value="">Todos</option>
           {styles.map((name) => (
@@ -81,13 +84,13 @@ export function LibraryGuidedScores({
         </LibrarySelect>
         <LibrarySelect
           label="Banda / artista"
-          value={artist}
+          value={activeArtist}
           onChange={(event) => setArtist(event.target.value)}
         >
           <option value="">Todas as bandas e artistas</option>
-          {artists.map((name) => (
+          {[...artistCounts].map(([name, count]) => (
             <option key={name} value={name}>
-              {name} ({videos.filter((video) => video.artist === name).length})
+              {name} ({count})
             </option>
           ))}
         </LibrarySelect>

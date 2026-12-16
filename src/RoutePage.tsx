@@ -10,22 +10,36 @@ const sharePage = pathname === '/playlist'
 const routeLanguage = new URL(window.location.href)
 if (englishSite && pathname.startsWith('/checkout/'))
   routeLanguage.searchParams.set('lang', 'pt-BR')
+const localPreview =
+  import.meta.env.DEV && pathname === '/biblioteca'
+    ? routeLanguage.searchParams.get('previa')
+    : null
 const Page = lazy(() =>
-  sharePage
-    ? import('./components/SharedSetlistPage').then((module) => ({
-        default: module.SharedSetlistPage,
+  localPreview === 'setlists'
+    ? import('./components/CustomSetlistsPreview').then((module) => ({
+        default: module.CustomSetlistsPreview,
       }))
-    : pathname === '/biblioteca'
-      ? import('./components/MemberLibrary').then((module) => ({ default: module.MemberLibrary }))
-      : scoreCheckout
-        ? import('./components/CatalogCheckout').then((module) => ({
-            default: module.CatalogCheckout,
+    : localPreview === 'calendario'
+      ? import('./components/SetlistCalendarPreview').then((module) => ({
+          default: module.SetlistCalendarPreview,
+        }))
+      : sharePage
+        ? import('./components/SharedSetlistPage').then((module) => ({
+            default: module.SharedSetlistPage,
           }))
-        : /^\/checkout\/(success|pending|failure)\/?$/.test(pathname)
-          ? import('./components/CheckoutReturn').then((module) => ({
-              default: module.CheckoutReturn,
+        : pathname === '/biblioteca'
+          ? import('./components/MemberLibrary').then((module) => ({
+              default: module.MemberLibrary,
             }))
-          : import('./App'),
+          : scoreCheckout
+            ? import('./components/CatalogCheckout').then((module) => ({
+                default: module.CatalogCheckout,
+              }))
+            : /^\/checkout\/(success|pending|failure)\/?$/.test(pathname)
+              ? import('./components/CheckoutReturn').then((module) => ({
+                  default: module.CheckoutReturn,
+                }))
+              : import('./App'),
 )
 
 export function RoutePage() {

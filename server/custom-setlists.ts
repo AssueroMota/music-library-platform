@@ -26,7 +26,7 @@ export const customSetlistSchema = z
     if (input.status === 'ready') {
       if (!input.title)
         context.addIssue({ code: 'custom', path: ['title'], message: 'Informe o nome do setlist.' })
-      if (!input.songs.length)
+      if (input.type === 'personal' && !input.songs.length)
         context.addIssue({
           code: 'custom',
           path: ['songs'],

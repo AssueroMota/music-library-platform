@@ -225,7 +225,7 @@ const scoreNotes: readonly ScoreNotes[] = [
   {
     slug: 'bondade-de-deus',
     title: 'Bondade de Deus',
-    artist: '',
+    artist: 'Isaías Saad',
     introduction:
       'Bondade de Deus cabe em repertórios de louvor com violino, voz ou banda. Combine a entrada do instrumento e o tom antes do ensaio, principalmente se todos estiverem usando versões diferentes.',
     practice: [
@@ -248,7 +248,7 @@ const scoreNotes: readonly ScoreNotes[] = [
   {
     slug: 'a-bencao',
     title: 'A Bênção',
-    artist: '',
+    artist: 'Gabriel Guedes e Nívea Soares',
     introduction:
       'A Bênção pode encerrar um momento de louvor ou uma cerimônia. Se a apresentação tiver canto, defina antes em quais frases o violino dobra a voz e em quais fica em silêncio.',
     practice: [
@@ -333,8 +333,8 @@ export type ScorePage = (typeof violinCatalog)[number] & {
 }
 
 export const scorePages: readonly ScorePage[] = violinCatalog.map((song) => {
-  const notes = scoreNotes.find(({ title, artist }) =>
-    title === song.title && (!song.artist || artist === song.artist),
+  const notes = scoreNotes.find(
+    ({ title, artist }) => title === song.title && (!song.artist || artist === song.artist),
   )
   return {
     ...notes,
@@ -345,5 +345,7 @@ export const scorePages: readonly ScorePage[] = violinCatalog.map((song) => {
 
 const slugs = new Set(scorePages.map(({ slug }) => slug))
 if (slugs.size !== scorePages.length || scoreNotes.some(({ slug }) => !slugs.has(slug))) {
-  throw new Error('Every violin score needs a unique page and existing score URLs must be preserved.')
+  throw new Error(
+    'Every violin score needs a unique page and existing score URLs must be preserved.',
+  )
 }

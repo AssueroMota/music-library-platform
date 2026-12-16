@@ -72,6 +72,10 @@ a {
   outline: 3px solid #b18a2d;
   outline-offset: 5px;
 }
+/* Programmatically focused modal headings announce context without a control outline. */
+:is(dialog, [role='dialog']) :is(h1, h2, h3, h4)[tabindex='-1']:focus {
+  outline: none;
+}
 input,
 select {
   min-width: 0;
@@ -727,7 +731,7 @@ em {
   backdrop-filter: blur(6px);
 }
 .dialog-content {
-  padding: 43px;
+  padding: 26px 32px 28px;
 }
 .dialog-close {
   position: absolute;
@@ -738,9 +742,10 @@ em {
 .info-dialog .eyebrow {
   font-size: 8px;
   color: #8d6e2c;
-  margin-bottom: 20px;
+  margin-bottom: 9px;
 }
 .info-dialog h2 {
+  padding-inline-end: 20px;
   font-size: 25px;
   font-weight: 850;
   line-height: 1.25;

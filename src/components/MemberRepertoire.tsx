@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
+  CalendarDays,
   Check,
   FileMusic,
   Headphones,
@@ -12,7 +13,7 @@ import {
 } from 'lucide-react'
 import type { MemberAsset, MemberLibraryData } from '../../shared/library'
 import { allInstruments as instruments } from '../data/content'
-import { normalizeSearch } from '../data/library'
+import { artistCountsByStyle, normalizeSearch } from '../data/library'
 import { localizedStyle } from '../lib/site-language'
 import { LibrarySelect } from './LibrarySelect'
 import { LibrarySetlists } from './LibrarySetlists'
@@ -22,7 +23,10 @@ import { ProtectedMedia } from './ProtectedMedia'
 import { LibraryGuidedScores } from './LibraryGuidedScores'
 import { StudyDialog } from './StudyDialog'
 import { CustomSetlists } from './CustomSetlists'
-import { setlistSongId } from '../../shared/custom-setlists'
+import { SetlistCalendar } from './SetlistCalendar'
+import { setlistSongId, type CalendarSetlistEditor } from '../../shared/custom-setlists'
+
+type RepertoireView = 'songs' | 'setlists' | 'guided' | 'calendar' | 'custom'
 
 interface Song {
   id: string
@@ -51,7 +55,10 @@ export function MemberRepertoire({
   const [style, setStyle] = useState('')
   const [artist, setArtist] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [view, setView] = useState<'songs' | 'setlists' | 'guided' | 'custom'>('songs')
+  const [view, setView] = useState<RepertoireView>('songs')
+  const [calendarRevision, setCalendarRevision] = useState(0)
+  const [calendarDate, setCalendarDate] = useState<string>()
+  const [calendarEditor, setCalendarEditor] = useState<CalendarSetlistEditor>()
   const [setlistId, setSetlistId] = useState<string | null>(null)
   const setlistHeading = useRef<HTMLHeadingElement>(null)
   const setlistLimit =
@@ -78,6 +85,7 @@ export function MemberRepertoire({
     return [...grouped.values()].sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'))
   }, [data.assets, setlistLimit])
   const setlistsEnabled = setlistLimit !== 0 && !data.freeAccess
+  const personalSetlistsEnabled = setlistsEnabled && Boolean(token) && !previewMedia
   const setlists = useMemo(
     () => (setlistLimit === 0 ? [] : resolveSetlists(songs, setlistLimit)),
     [songs, setlistLimit],
@@ -89,9 +97,8 @@ export function MemberRepertoire({
   }, [activeSetlist])
   const collection = activeSetlist?.songs ?? songs
   const collectionStyles = [...new Set(collection.map((song) => song.style).filter(Boolean))].sort()
-  const collectionArtists = [
-    ...new Set(collection.map((song) => song.artist).filter(Boolean)),
-  ].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const artistCounts = artistCountsByStyle(collection, style)
+  const activeArtist = artistCounts.has(artist) ? artist : ''
   const availableInstruments = [...new Set(songs.map((song) => song.instrument))]
   const videos = useMemo(
     () =>
@@ -105,7 +112,7 @@ export function MemberRepertoire({
       (song) =>
         (!instrument || song.instrument === instrument) &&
         (!style || song.style === style) &&
-        (!artist || song.artist === artist) &&
+        (!activeArtist || song.artist === activeArtist) &&
         normalizeSearch(`${song.title} ${song.artist}`).includes(normalizeSearch(search.trim())),
     )
     .sort((a, b) =>
@@ -124,8 +131,9 @@ export function MemberRepertoire({
   function openSong(id: string) {
     setSelectedId(id)
   }
-  function changeView(next: 'songs' | 'setlists' | 'guided' | 'custom') {
+  function changeView(next: RepertoireView) {
     setView(next)
+    setCalendarEditor(undefined)
     setSetlistId(null)
     setSelectedId(null)
     clearFilters()
@@ -145,25 +153,71 @@ export function MemberRepertoire({
             {setlistLimit === 42 || data.freeAccess ? 'Partituras + Playbacks' : 'Partituras'}{' '}
             <span>{songs.length}</span>
           </button>
-          {setlistsEnabled && (
-            <button aria-pressed={view === 'setlists'} onClick={() => changeView('setlists')}>
-              <ListMusic size={18} /> Setlists prontos <span>{setlists.length}</span>
-            </button>
-          )}
-          {setlistsEnabled && token && !previewMedia && (
-            <button aria-pressed={view === 'custom'} onClick={() => changeView('custom')}>
-              <ListMusic size={18} /> Meus setlists
-            </button>
-          )}
           {(setlistLimit === 42 || data.freeAccess) && (
             <button aria-pressed={view === 'guided'} onClick={() => changeView('guided')}>
               <Video size={18} /> Partituras guiadas <span>{videos.length}</span>
             </button>
           )}
+          {personalSetlistsEnabled && (
+            <>
+              <button aria-pressed={view === 'calendar'} onClick={() => changeView('calendar')}>
+                <CalendarDays size={18} /> Calendário de setlists
+              </button>
+              <button aria-pressed={view === 'custom'} onClick={() => changeView('custom')}>
+                <ListMusic size={18} /> Meus setlists
+              </button>
+            </>
+          )}
         </nav>
       )}
-      {view === 'custom' && setlistsEnabled ? (
-        <CustomSetlists key={token} songs={songs} token={token} onOpenSong={openSong} />
+      {setlistsEnabled && (view === 'songs' || view === 'setlists') && (
+        <button
+          className="repertoire-action library-ready-setlists"
+          aria-pressed={view === 'setlists'}
+          onClick={() => changeView(view === 'setlists' ? 'songs' : 'setlists')}
+        >
+          <ListMusic size={16} /> Setlists prontos <span>{setlists.length}</span>
+        </button>
+      )}
+      {view === 'custom' && personalSetlistsEnabled ? (
+        <CustomSetlists
+          key={token}
+          songs={songs}
+          token={token}
+          initialSetlistId={setlistId}
+          onOpenSong={openSong}
+        />
+      ) : view === 'calendar' && personalSetlistsEnabled ? (
+        <>
+          <SetlistCalendar
+            key={`${token}:${calendarRevision}`}
+            token={token}
+            initialDate={calendarDate}
+            onAdd={(date) => setCalendarEditor({ date, mode: 'details' })}
+            onEdit={(event, mode) => {
+              if (event.eventDate) setCalendarEditor({ date: event.eventDate, event, mode })
+            }}
+            onOpen={(id) => {
+              changeView('custom')
+              setSetlistId(id)
+            }}
+            onManage={() => changeView('custom')}
+          />
+          {calendarEditor && (
+            <CustomSetlists
+              key={token}
+              songs={songs}
+              token={token}
+              calendar={calendarEditor}
+              onCalendarReturn={(date) => {
+                setCalendarDate(date)
+                setCalendarEditor(undefined)
+                setCalendarRevision((current) => current + 1)
+              }}
+              onOpenSong={openSong}
+            />
+          )}
+        </>
       ) : view === 'guided' ? (
         <LibraryGuidedScores videos={videos} token={token} previewMedia={previewMedia} />
       ) : view === 'setlists' && setlistsEnabled && !activeSetlist ? (
@@ -220,7 +274,11 @@ export function MemberRepertoire({
             <LibrarySelect
               label="Estilo"
               value={style}
-              onChange={(event) => setStyle(event.target.value)}
+              onChange={(event) => {
+                const nextStyle = event.target.value
+                setStyle(nextStyle)
+                if (!artistCountsByStyle(collection, nextStyle).has(artist)) setArtist('')
+              }}
             >
               <option value="">Todos</option>
               {collectionStyles.map((name) => (
@@ -231,13 +289,13 @@ export function MemberRepertoire({
             </LibrarySelect>
             <LibrarySelect
               label="Banda / artista"
-              value={artist}
+              value={activeArtist}
               onChange={(event) => setArtist(event.target.value)}
             >
               <option value="">Todas as bandas e artistas</option>
-              {collectionArtists.map((name) => (
+              {[...artistCounts].map(([name, count]) => (
                 <option key={name} value={name}>
-                  {name} ({collection.filter((song) => song.artist === name).length})
+                  {name} ({count})
                 </option>
               ))}
             </LibrarySelect>

@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, within, waitFor } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MemberRepertoire } from '../components/MemberRepertoire'
+import { SetlistCalendarPreview } from '../components/SetlistCalendarPreview'
+import { CustomSetlistsPreview } from '../components/CustomSetlistsPreview'
 import type { MemberLibraryData } from '../../shared/library'
 import type { CustomSetlist } from '../../shared/custom-setlists'
 import { isSetlistExpired, setlistToday } from '../../shared/custom-setlists'
@@ -74,8 +76,16 @@ it('cria com versões distintas, reordena, persiste na conta, reabre e edita sem
   await user.click(screen.getByRole('button', { name: 'Adicionar All of Me de John Legend' }))
   expect(screen.getByRole('button', { name: 'Adicionar All of Me de John Legend' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Adicionar All of Me de Frank Sinatra' }))
-  await user.click(screen.getAllByRole('button', { name: 'Mover All of Me para baixo' })[0])
   const order = screen.getByRole('list', { name: 'Ordem das músicas' })
+  const firstSong = within(order).getAllByRole('listitem')[0]
+  const grip = firstSong.querySelector('.custom-song-grip')!
+  Object.defineProperty(grip, 'setPointerCapture', { value: vi.fn() })
+  fireEvent.pointerDown(grip, { pointerId: 1, isPrimary: true, button: 0 })
+  expect(firstSong).toHaveAttribute('data-dragging', 'true')
+  expect(document.querySelector('.custom-song-drag-card')).toHaveTextContent('John Legend')
+  fireEvent.lostPointerCapture(grip, { pointerId: 1 })
+  expect(document.querySelector('.custom-song-drag-card')).toBeNull()
+  await user.click(screen.getAllByRole('button', { name: 'Mover All of Me para baixo' })[0])
   expect(
     within(order)
       .getAllByRole('listitem')
@@ -438,4 +448,172 @@ it('mostra somente tipos e situações cadastrados nos filtros, mantendo todos o
   ).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Criar setlist' }))
   expect(within(screen.getByLabelText('Tipo do setlist')).getAllByRole('option')).toHaveLength(24)
+})
+
+it('mostra eventos no calendário mensal e abre o setlist selecionado', async () => {
+  const today = setlistToday()
+  const { user } = setup([
+    { id: 'show', title: 'Show da biblioteca', songs: [fix], type: 'show', eventDate: today },
+    { id: 'personal', title: 'Repertório particular', songs: [john], type: 'personal' },
+  ])
+  render(<MemberRepertoire data={{ ...data, setlistLimit: 42 }} token="member-token" />)
+  const nav = screen.getByRole('navigation', { name: 'Explorar biblioteca' })
+  expect(
+    within(nav)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual([
+    expect.stringContaining('Partituras + Playbacks'),
+    expect.stringContaining('Partituras guiadas'),
+    expect.stringContaining('Calendário de setlists'),
+    expect.stringContaining('Meus setlists'),
+  ])
+  await user.click(within(nav).getByRole('button', { name: 'Calendário de setlists' }))
+  expect(await screen.findByRole('button', { name: 'Show da biblioteca' })).toBeInTheDocument()
+  expect(screen.queryByText('Repertório particular')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
+  expect(screen.queryByRole('button', { name: 'Show da biblioteca' })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Hoje' }))
+  await user.click(screen.getByRole('button', { name: 'Adicionar evento' }))
+  const editor = screen.getByRole('dialog', { name: 'Adicionar evento' })
+  expect(within(editor).getByLabelText('Data do evento')).toHaveValue(today)
+  expect(within(editor).getByLabelText('Tipo de evento')).toHaveValue('event')
+  await user.click(within(editor).getByRole('button', { name: 'Fechar formulário do evento' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { current: 'date' }))
+  const day = screen.getByRole('dialog')
+  expect(await within(day).findByRole('button', { name: 'Show da biblioteca' })).toBeInTheDocument()
+  await user.click(within(day).getByRole('button', { name: 'Adicionar evento' }))
+  const dayEditor = screen.getByRole('dialog', { name: 'Adicionar evento' })
+  expect(within(dayEditor).getByLabelText('Data do evento')).toHaveValue(today)
+  await user.click(within(dayEditor).getByRole('button', { name: 'Fechar formulário do evento' }))
+  await user.click(await screen.findByRole('button', { name: 'Show da biblioteca' }))
+  expect(await screen.findByRole('heading', { name: 'Show da biblioteca' })).toBeInTheDocument()
+})
+
+it('cadastra, edita, monta o setlist e confirma a exclusão pelo calendário', async () => {
+  const { user, fetchMock } = setup()
+  const today = setlistToday()
+  const { container } = render(<MemberRepertoire data={data} token="member-token" />)
+  await user.click(screen.getByRole('button', { name: 'Calendário de setlists' }))
+  await user.click(screen.getByRole('button', { name: 'Adicionar evento' }))
+  const create = within(screen.getByRole('dialog', { name: 'Adicionar evento' }))
+  await user.type(create.getByLabelText('Nome do evento'), 'Show de teste')
+  await user.click(create.getByRole('button', { name: 'Salvar evento' }))
+  await screen.findByRole('button', { name: 'Show de teste' })
+  const save = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+  expect(JSON.parse(save?.[1]?.body as string)).toMatchObject({ eventDate: today, songs: [] })
+
+  await user.click(screen.getByRole('button', { current: 'date' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Editar' }))
+  const edit = within(screen.getByRole('dialog', { name: 'Editar evento' }))
+  await user.type(edit.getByLabelText('Nome do evento'), ' atualizado')
+  await user.click(edit.getByRole('button', { name: 'Salvar evento' }))
+  await screen.findByRole('button', { name: 'Show de teste atualizado' })
+
+  await user.click(screen.getByRole('button', { current: 'date' }))
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Montar setlist' }),
+  )
+  const playlist = within(screen.getByRole('dialog', { name: 'Montar setlist' }))
+  await user.click(playlist.getByRole('button', { name: 'Adicionar Fix You de Coldplay' }))
+  await waitFor(() => {
+    expect(
+      fetchMock.mock.calls.some(
+        ([, init]) =>
+          init?.method === 'PUT' &&
+          JSON.parse(init.body as string).songs.some(
+            (song: { title: string }) => song.title === 'Fix You',
+          ),
+      ),
+    ).toBe(true)
+  })
+  await user.click(playlist.getByRole('button', { name: 'Concluir' }))
+  await screen.findByRole('button', { name: 'Show de teste atualizado' })
+
+  await user.click(screen.getByRole('button', { current: 'date' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reagendar' }))
+  const dateEditor = within(screen.getByRole('dialog', { name: 'Reagendar evento' }))
+  const currentDate = new Date(today + 'T00:00:00Z')
+  const newDate = new Date(
+    Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth() + 1, 15),
+  )
+  const next = newDate.toISOString().slice(0, 10)
+  const formatDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'UTC' })
+  const nextDayLabel = formatDate.format(newDate)
+  expect(
+    dateEditor.getByRole('button', { name: formatDate.format(currentDate), pressed: true }),
+  ).toBeInTheDocument()
+  expect(dateEditor.queryByLabelText('Data do evento')).not.toBeInTheDocument()
+  expect(dateEditor.queryByLabelText('Nome do evento')).not.toBeInTheDocument()
+  expect(
+    screen
+      .getByRole('dialog', { name: 'Reagendar evento' })
+      .querySelector('.custom-setlists-heading h2'),
+  ).not.toHaveFocus()
+  await user.click(dateEditor.getByRole('button', { name: 'Próximo mês' }))
+  await user.click(dateEditor.getByRole('button', { name: nextDayLabel }))
+  await user.click(dateEditor.getByRole('button', { name: 'Salvar nova data' }))
+  await screen.findByRole('button', { name: 'Show de teste atualizado' })
+  expect(
+    fetchMock.mock.calls
+      .filter(([, init]) => init?.method === 'PUT')
+      .map(([, init]) => JSON.parse(init?.body as string))
+      .at(-1),
+  ).toMatchObject({ eventDate: next, songs: [fix], status: 'ready' })
+  await user.click(screen.getByRole('button', { name: nextDayLabel, pressed: true }))
+  const agenda = within(screen.getByRole('dialog'))
+  expect(agenda.getByRole('button', { name: 'Editar setlist' })).toBeInTheDocument()
+  await user.click(agenda.getByRole('button', { name: 'Excluir' }))
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+  await user.click(agenda.getByRole('button', { name: 'Confirmar exclusão' }))
+  expect(await agenda.findByText('Nenhum evento agendado')).toBeInTheDocument()
+  expect(container.querySelector('.setlist-calendar-marker')).toBeNull()
+})
+
+it('usa o editor de setlists na prévia do calendário e mantém a ordem sem chamar a API', async () => {
+  const { user, fetchMock } = setup()
+  render(<SetlistCalendarPreview />)
+  await user.click(screen.getByRole('button', { current: 'date' }))
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Montar setlist' }),
+  )
+  const editor = within(screen.getByRole('dialog', { name: 'Montar setlist' }))
+  expect(editor.getByRole('heading', { name: 'Adicionar músicas' })).toBeInTheDocument()
+  const style = editor.getByRole('combobox', { name: 'Estilo' })
+  const artist = editor.getByRole('combobox', { name: 'Banda / artista' })
+  await user.selectOptions(artist, 'Jason Mraz')
+  await user.selectOptions(style, 'Gospel')
+  expect(artist).toHaveValue('')
+  expect(within(artist).queryByRole('option', { name: 'Jason Mraz (1)' })).not.toBeInTheDocument()
+  await user.selectOptions(style, '')
+  await user.click(editor.getByRole('button', { name: 'Adicionar 93 Million Miles de Jason Mraz' }))
+  await user.click(
+    editor.getByRole('button', { name: 'Adicionar A Bênção de Gabriel Guedes e Nívea Soares' }),
+  )
+  await user.click(editor.getByRole('button', { name: 'Mover A Bênção para cima' }))
+  await user.click(editor.getByRole('button', { name: 'Concluir' }))
+  await user.click(screen.getByRole('button', { current: 'date' }))
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Editar setlist' }),
+  )
+  const order = within(screen.getByRole('dialog')).getByRole('list', { name: 'Ordem das músicas' })
+  const [first, second] = within(order).getAllByRole('listitem')
+  expect(first).toHaveTextContent('A Bênção')
+  expect(second).toHaveTextContent('93 Million Miles')
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+it('abre e salva a edição de um setlist de exemplo sem autenticar', async () => {
+  const { user, fetchMock } = setup()
+  render(<CustomSetlistsPreview />)
+  expect(screen.getByRole('heading', { name: 'Meu repertório' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Editar setlist' }))
+  expect(screen.getByLabelText('Data do evento')).toBeEnabled()
+  expect(screen.getByLabelText('Data do evento')).toHaveValue(setlistToday())
+  expect(screen.getByRole('heading', { name: 'Personalizar setlist' })).toBeInTheDocument()
+  await user.type(screen.getByLabelText('Nome do setlist'), ' revisado')
+  await user.click(screen.getByRole('button', { name: 'Salvar setlist' }))
+  expect(screen.getByRole('heading', { name: 'Meu repertório revisado' })).toBeInTheDocument()
+  expect(fetchMock).not.toHaveBeenCalled()
 })

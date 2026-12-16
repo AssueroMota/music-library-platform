@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CustomSetlist, SetlistType } from '../../shared/custom-setlists'
+import type {
+  CalendarSetlistEditor,
+  CustomSetlist,
+  SetlistType,
+} from '../../shared/custom-setlists'
 import { api, LIBRARY_REQUEST_TIMEOUT_MS } from './api'
 
 export type SetlistDraft = CustomSetlist & {
@@ -8,6 +12,18 @@ export type SetlistDraft = CustomSetlist & {
   status: 'draft' | 'ready'
 }
 type Session = { value: SetlistDraft; saved: string; persisted: boolean }
+
+function draftSession(existing?: CustomSetlist, eventDate?: string): Session {
+  const value: SetlistDraft = {
+    id: existing?.id ?? crypto.randomUUID(),
+    title: existing?.title ?? '',
+    songs: [...(existing?.songs ?? [])],
+    type: existing?.type ?? (eventDate ? 'event' : 'personal'),
+    eventDate: existing?.eventDate ?? eventDate ?? null,
+    status: existing?.status ?? (existing ? 'ready' : 'draft'),
+  }
+  return { value, saved: JSON.stringify(value), persisted: Boolean(existing) }
+}
 
 // Scope recovery to the session without putting the access token in storage.
 function recoveryKey(token: string) {
@@ -20,9 +36,17 @@ function recoveryKey(token: string) {
   return `ml:setlist-draft:${first >>> 0}:${second >>> 0}`
 }
 
-export function useSetlistDraft(token: string, onSaved: (saved: CustomSetlist) => void) {
-  const key = recoveryKey(token)
+export function useSetlistDraft(
+  token: string,
+  onSaved: (saved: CustomSetlist) => void,
+  calendar?: CalendarSetlistEditor,
+  preview = false,
+) {
+  const manualReschedule = calendar?.mode === 'reschedule'
+  const key = recoveryKey(token) + (calendar ? `:event:${calendar.event?.id ?? calendar.date}` : '')
   const [initialSession] = useState<Session | null>(() => {
+    if (preview || manualReschedule)
+      return calendar ? draftSession(calendar.event, calendar.date) : null
     try {
       const raw = localStorage.getItem(key)
       if (raw) {
@@ -32,7 +56,7 @@ export function useSetlistDraft(token: string, onSaved: (saved: CustomSetlist) =
     } catch {
       /* Ignore an invalid browser backup. */
     }
-    return null
+    return calendar ? draftSession(calendar.event, calendar.date) : null
   })
   const [draft, renderDraft] = useState<SetlistDraft | null>(initialSession?.value ?? null)
   const [saving, setSaving] = useState(false)
@@ -50,29 +74,20 @@ export function useSetlistDraft(token: string, onSaved: (saved: CustomSetlist) =
 
   const backup = useCallback(
     (current: Session) => {
+      if (preview || manualReschedule) return
       try {
         localStorage.setItem(key, JSON.stringify(current))
       } catch {
         /* Account saving still works when storage is unavailable. */
       }
     },
-    [key],
+    [key, preview, manualReschedule],
   )
 
   function edit(existing?: CustomSetlist) {
-    const value: SetlistDraft = {
-      id: existing?.id ?? crypto.randomUUID(),
-      title: existing?.title ?? '',
-      songs: [...(existing?.songs ?? [])],
-      type: existing?.type ?? 'personal',
-      eventDate: existing?.eventDate ?? null,
-      status: existing?.status ?? (existing ? 'ready' : 'draft'),
-    }
-    session.current = {
-      value,
-      saved: JSON.stringify(value),
-      persisted: Boolean(existing),
-    }
+    const next = draftSession(existing)
+    session.current = next
+    const { value } = next
     renderDraft(value)
     setDirty(false)
     setPersisted(Boolean(existing))
@@ -81,7 +96,10 @@ export function useSetlistDraft(token: string, onSaved: (saved: CustomSetlist) =
 
   function change(value: SetlistDraft) {
     if (!session.current) return
-    const next = { ...value, status: 'draft' as const }
+    const next =
+      calendar?.mode === 'songs' || manualReschedule
+        ? value
+        : { ...value, status: 'draft' as const }
     session.current.value = next
     backup(session.current)
     renderDraft(next)
@@ -93,6 +111,12 @@ export function useSetlistDraft(token: string, onSaved: (saved: CustomSetlist) =
     if (pending.current) return pending.current
     const current = session.current
     if (!current || current.saved === JSON.stringify(current.value)) {
+      setDirty(false)
+      return true
+    }
+    if (preview) {
+      current.saved = JSON.stringify(current.value)
+      savedCallback.current(current.value)
       setDirty(false)
       return true
     }
@@ -130,17 +154,18 @@ export function useSetlistDraft(token: string, onSaved: (saved: CustomSetlist) =
     })()
     pending.current = operation
     return operation
-  }, [token, backup])
+  }, [token, backup, preview])
 
   useEffect(() => {
-    if (!draft || !dirty) return
+    if (manualReschedule || !draft || !dirty) return
     const timeout = window.setTimeout(() => {
       void flush()
     }, 600)
     return () => window.clearTimeout(timeout)
-  }, [draft, dirty, flush])
+  }, [draft, dirty, flush, manualReschedule])
 
   useEffect(() => {
+    if (preview || manualReschedule) return
     const saveWhenHidden = () => {
       if (document.visibilityState === 'hidden') void flush()
     }
@@ -149,20 +174,21 @@ export function useSetlistDraft(token: string, onSaved: (saved: CustomSetlist) =
       document.removeEventListener('visibilitychange', saveWhenHidden)
       void flush()
     }
-  }, [flush])
+  }, [flush, preview, manualReschedule])
 
   async function close(finalize = false) {
     const current = session.current
     if (!current) return true
-    if (finalize) {
+    if (finalize && !manualReschedule) {
       current.value = { ...current.value, title: current.value.title.trim(), status: 'ready' }
       backup(current)
       renderDraft(current.value)
     }
-    if (!(await flush())) return false
+    if ((!manualReschedule || finalize) && !(await flush())) return false
     session.current = null
     renderDraft(null)
     setDirty(false)
+    if (preview || manualReschedule) return true
     try {
       localStorage.removeItem(key)
     } catch {

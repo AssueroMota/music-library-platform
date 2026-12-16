@@ -151,17 +151,39 @@ async function notify(resourceId: string, requestId = randomUUID(), invalid = fa
 it('libera uma única música por navegador mesmo com escolhas concorrentes', async () => {
   await db.libraryAsset.createMany({
     data: [
-      { title: 'Perfect', songTitle: 'Perfect', artist: 'Ed Sheeran', instrument: 'violin', kind: 'score', storageKey: 'perfect.pdf' },
-      { title: 'Perfect', songTitle: 'Perfect', artist: 'Ed Sheeran', instrument: 'violin', kind: 'audio', storageKey: 'perfect.mp3' },
-      { title: 'River Flows In You', songTitle: 'River Flows In You', artist: 'Yiruma', instrument: 'violin', kind: 'score', storageKey: 'river.pdf' },
+      {
+        title: 'Perfect',
+        songTitle: 'Perfect',
+        artist: 'Ed Sheeran',
+        instrument: 'violin',
+        kind: 'score',
+        storageKey: 'perfect.pdf',
+      },
+      {
+        title: 'Perfect',
+        songTitle: 'Perfect',
+        artist: 'Ed Sheeran',
+        instrument: 'violin',
+        kind: 'audio',
+        storageKey: 'perfect.mp3',
+      },
+      {
+        title: 'River Flows In You',
+        songTitle: 'River Flows In You',
+        artist: 'Yiruma',
+        instrument: 'violin',
+        kind: 'score',
+        storageKey: 'river.pdf',
+      },
     ],
   })
   const visitor = randomUUID()
-  const open = (songId: string, browser = visitor) => app.inject({
-    method: 'POST',
-    url: '/api/song-preview',
-    payload: { songId, visitor: browser },
-  })
+  const open = (songId: string, browser = visitor) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/song-preview',
+      payload: { songId, visitor: browser },
+    })
   expect((await open('unknown--song')).statusCode).toBe(404)
   const ids = ['perfect--ed-sheeran', 'river-flows-in-you--yiruma']
   const attempts = await Promise.all(ids.map((id) => open(id)))
@@ -1708,6 +1730,27 @@ describe('setlists personalizados', () => {
     })
     return order
   }
+  it('salva evento com data sem músicas e permite montar o setlist posteriormente', async () => {
+    await prepare()
+    const event = { title: 'Show de sábado', type: 'show', eventDate: '2027-01-16' }
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/library/setlists',
+      headers,
+      payload: { ...event, songs: [] },
+    })
+    expect(created.statusCode).toBe(201)
+    expect(created.json()).toMatchObject({ ...event, songs: [], status: 'ready' })
+    const updated = await app.inject({
+      method: 'PUT',
+      url: `/api/library/setlists/${created.json().id}`,
+      headers,
+      payload: { ...event, songs: [john] },
+    })
+    expect(updated.statusCode).toBe(200)
+    expect(updated.json()).toMatchObject({ ...event, songs: [john], status: 'ready' })
+  })
+
   it('persiste nome, versões e ordem, permite editar e exclui somente o setlist', async () => {
     await prepare()
     const created = await app.inject({

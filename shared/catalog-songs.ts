@@ -5,6 +5,7 @@ import { normalizeSearch } from './normalize-search.js'
 type CatalogSong = {
   title: string
   artist: string
+  legacyCatalogArtist?: string
   style: string
   hasScore: boolean
   hasPlayback: boolean
@@ -19,8 +20,8 @@ function catalogSongs() {
     groups.set(song.title, versions)
   }
 
-  for (const [title, artist, style, hasPlayback] of publicRepertoire) {
-    add({ title, artist, style, hasScore: true, hasPlayback, hasGuide: false })
+  for (const [title, artist, style, hasPlayback, legacyCatalogArtist] of publicRepertoire) {
+    add({ title, artist, legacyCatalogArtist, style, hasScore: true, hasPlayback, hasGuide: false })
   }
   for (const [title, artist, style] of guidedScores) {
     const versions = groups.get(title) ?? []
@@ -43,7 +44,7 @@ export function catalogSongKey(value: string) {
     .replace(/^-|-$/g, '')
 }
 
-export const violinCatalog = catalogSongs().map((song) => ({
+export const violinCatalog = catalogSongs().map(({ legacyCatalogArtist, ...song }) => ({
   ...song,
-  id: [song.title, song.artist].map(catalogSongKey).join('--'),
+  id: [song.title, legacyCatalogArtist ?? song.artist].map(catalogSongKey).join('--'),
 }))
