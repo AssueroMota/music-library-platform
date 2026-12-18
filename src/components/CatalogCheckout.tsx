@@ -8,6 +8,7 @@ import { Logo } from './BrandLogo'
 import { CheckoutDialog } from './CheckoutDialog'
 import { FreeLibraryDialog } from './FreeLibraryDialog'
 import { LanguageSwitch } from './LanguageSwitch'
+import { LibraryUpdates } from './LibraryUpdates'
 import '../styles/catalog-checkout.css'
 
 export function CatalogCheckout() {
@@ -95,6 +96,7 @@ export function CatalogCheckout() {
           <h1>Música não encontrada</h1>
         )}
       </main>
+      {campaignPlan && <LibraryUpdates />}
       <FreeLibraryDialog open={freeOpen} onClose={() => setFreeOpen(false)} />
     </div>
   )
