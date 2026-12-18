@@ -8,7 +8,7 @@ const update = englishSite
       text: 'Explore 40 recent additions for violin: 20 scores to read and 20 guided video scores.',
       items: [
         'The Complete plan now includes 16 new guided gospel scores, including Yeshua, Santo pra Sempre, and Porque Ele Vive.',
-        'New scores include Sublime (excerpt), Meu Prazer, Gratitude, Wedding March, Eu e Minha Casa, and Yellow (Bridgerton).',
+        'New scores include Sublime, Meu Prazer, Gratitude, Wedding March, Eu e Minha Casa, and Yellow (Bridgerton).',
         'We plan to publish 50 more scores by next week.',
       ],
     }
@@ -17,7 +17,7 @@ const update = englishSite
       text: 'Confira 40 adições recentes para violino: 20 partituras para leitura e 20 guiadas em vídeo.',
       items: [
         'O plano Completo ganhou 16 partituras gospel guiadas em vídeo, incluindo Yeshua, Santo pra Sempre e Porque Ele Vive.',
-        'As novas partituras são Sublime (trecho), Meu Prazer, Gratitude, Marcha Nupcial, Eu e Minha Casa e Yellow (Bridgerton).',
+        'As novas partituras são Sublime, Meu Prazer, Gratitude, Marcha Nupcial, Eu e Minha Casa e Yellow (Bridgerton).',
         'A previsão é publicar mais 50 partituras até a próxima semana.',
       ],
     }
