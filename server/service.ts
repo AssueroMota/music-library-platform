@@ -5,6 +5,7 @@ import type { Config } from './config.js'
 import type { Providers, RemoteOrder } from './providers.js'
 import { personalLibraryLink } from './library-access.js'
 import { violinPriceCents } from '../shared/violin-launch.js'
+import { catalogUpdateOffer, catalogUpdatePriceCents } from '../shared/products.js'
 import { upgradeOffer } from './upgrade.js'
 import type { UpgradeQuote } from '../shared/upgrade.js'
 import { deliverFreeLibraryEmail } from './free-library.js'
@@ -23,6 +24,7 @@ export const checkoutSchema = z
     productId: z.string().min(1).max(80),
     email: deliveryEmailSchema,
     expectedPriceCents: z.number().int().positive().optional(),
+    campaign: z.literal(catalogUpdateOffer.code).optional(),
   })
   .strict()
 export const uuidSchema = z.uuid()
@@ -132,6 +134,7 @@ export class CheckoutService {
     email: string,
     expectedPriceCents?: number,
     upgradeUserId?: string,
+    campaign?: typeof catalogUpdateOffer.code,
   ) {
     const deliveryEmail = deliveryEmailSchema.parse(email)
     if (!this.config.CHECKOUT_ENABLED)
@@ -140,6 +143,9 @@ export class CheckoutService {
         'CHECKOUT_UNAVAILABLE',
         'As compras ainda não estão disponíveis. Tente novamente mais tarde.',
       )
+    const campaignPrice = campaign ? catalogUpdatePriceCents(productId) : undefined
+    if (campaign && campaignPrice === undefined)
+      throw new AppError(409, 'PRODUCT_UNAVAILABLE', 'Este plano não faz parte da oferta.')
     const order = await this.db.$transaction(async (tx) => {
       if (upgradeUserId)
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`upgrade:${upgradeUserId}`}))`
@@ -163,7 +169,10 @@ export class CheckoutService {
           !checkToken(token, existing.statusTokenHash)
         )
           throw new AppError(409, 'CHECKOUT_CONFLICT', 'Inicie uma nova tentativa de compra.')
-        if (expectedPriceCents !== undefined && existing.priceCents !== expectedPriceCents)
+        if (
+          (expectedPriceCents !== undefined && existing.priceCents !== expectedPriceCents) ||
+          (campaignPrice !== undefined && existing.priceCents !== campaignPrice)
+        )
           throw new AppError(
             409,
             'PRODUCT_PRICE_CHANGED',
@@ -177,7 +186,7 @@ export class CheckoutService {
       const priceCents =
         offer && !offer.alreadyComplete
           ? offer.priceCents
-          : violinPriceCents(product.id, product.priceCents)
+          : (campaignPrice ?? violinPriceCents(product.id, product.priceCents))
       if (expectedPriceCents !== undefined && priceCents !== expectedPriceCents)
         throw new AppError(
           409,

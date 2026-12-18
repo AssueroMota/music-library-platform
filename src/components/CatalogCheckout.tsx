@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Headphones, Music2, Video } from 'lucide-react'
 import { freeLibrary } from '../../shared/free-library'
+import { catalogUpdateOffer } from '../../shared/products'
 import { violinCatalog } from '../data/catalog-songs'
 import { catalogUrl, englishSite, languageUrl } from '../lib/site-language'
 import { Logo } from './BrandLogo'
@@ -12,6 +13,15 @@ import '../styles/catalog-checkout.css'
 export function CatalogCheckout() {
   const params = new URLSearchParams(window.location.search)
   const song = violinCatalog.find(({ id }) => id === params.get('musica'))
+  const offeredPlan = params.get('plano')
+  const campaignPlan =
+    params.get('oferta') === catalogUpdateOffer.code
+      ? offeredPlan === 'basico'
+        ? 'basic'
+        : offeredPlan === 'completo'
+          ? 'complete'
+          : null
+      : null
   const [plan, setPlan] = useState(song?.hasScore ? 'basic' : 'complete')
   const [freeOpen, setFreeOpen] = useState(false)
   const search = new URLSearchParams()
@@ -36,7 +46,15 @@ export function CatalogCheckout() {
         <a className="catalog-checkout-back" href={backUrl}>
           <ArrowLeft size={17} aria-hidden="true" /> Voltar ao catálogo
         </a>
-        {song ? (
+        {campaignPlan ? (
+          <div className="catalog-checkout-layout">
+            <div className="catalog-checkout-song">
+              <h1>{campaignPlan === 'basic' ? 'Plano Básico' : 'Plano Completo'}</h1>
+              <p className="catalog-checkout-artist">Oferta de novidades da Music Library</p>
+            </div>
+            <CheckoutDialog plan={campaignPlan} inline campaign={catalogUpdateOffer.code} />
+          </div>
+        ) : song ? (
           <div className="catalog-checkout-layout">
             <div className="catalog-checkout-song">
               <h1>{song.title}</h1>

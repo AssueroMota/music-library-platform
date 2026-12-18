@@ -1,3 +1,4 @@
+import { catalogUpdateOffer } from '../../shared/products'
 import { violinLaunch } from '../../shared/violin-launch'
 import { api, type ProductResponse } from './api'
 
@@ -17,6 +18,12 @@ export class ProductCatalog {
     controller: AbortController
     priceBoundary: number
   } | null = null
+
+  private readonly path: string
+
+  constructor(path = '/products') {
+    this.path = path
+  }
 
   peek(): ProductResponse | null {
     return this.cached && Date.now() < this.cached.expiresAt ? this.cached.data : null
@@ -40,7 +47,7 @@ export class ProductCatalog {
     const controller = new AbortController()
     const priceBoundary = nextPriceBoundary(Date.now())
     const promise: Promise<ProductResponse> = api<ProductResponse>(
-      '/products',
+      this.path,
       { signal: controller.signal },
       requestTimeoutMs,
     )
@@ -66,3 +73,7 @@ export class ProductCatalog {
 }
 
 export const productCatalog = new ProductCatalog()
+
+export const catalogUpdateProducts = new ProductCatalog(
+  '/products?campaign=' + catalogUpdateOffer.code,
+)

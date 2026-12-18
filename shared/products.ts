@@ -78,3 +78,15 @@ export const violinOffers = [
     description: `${totalScoreCount} partituras para violino: ${normalScoreCount} partituras + ${guidedScoreCount} guiadas em vídeo. Inclui ${playbackCount} playbacks, 42 setlists e acesso vitalício.`,
   },
 ] as const
+
+export const catalogUpdateOffer = {
+  code: 'novidades',
+  prices: {
+    'library-violin-scores': 1000,
+    'library-violin-playbacks': 2990,
+  },
+} as const
+
+export function catalogUpdatePriceCents(productId: string): number | undefined {
+  return Object.entries(catalogUpdateOffer.prices).find(([id]) => id === productId)?.[1]
+}

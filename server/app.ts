@@ -22,7 +22,7 @@ import {
 import { requestFreeLibrary } from './free-library.js'
 import { RequestTiming } from './timing.js'
 import { SignedViewCache } from './signed-view-cache.js'
-import { violinOffers } from '../shared/products.js'
+import { catalogUpdateOffer, catalogUpdatePriceCents, violinOffers } from '../shared/products.js'
 import { violinPriceCents } from '../shared/violin-launch.js'
 import { serializeSetlist, setlistNotFound, validateSetlist } from './custom-setlists.js'
 import { sharedSetlist, shareUnavailable } from './setlist-share.js'
@@ -89,44 +89,62 @@ export function createApp(service: CheckoutService, logging = true) {
     '/api/song-preview',
     { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
     async (request) => {
-      const { visitor, songId } = z.object({
-        visitor: z.uuidv4(),
-        songId: z.string().min(1).max(300),
-      }).parse(request.body)
+      const { visitor, songId } = z
+        .object({
+          visitor: z.uuidv4(),
+          songId: z.string().min(1).max(300),
+        })
+        .parse(request.body)
       return openSongPreview(service.db, service.providers, visitor, songId)
     },
   )
-  app.get('/api/products', async () => ({
-    checkoutEnabled: service.config.CHECKOUT_ENABLED,
-    products: (
-      await service.db.product.findMany({
-        where: { id: { in: violinOffers.map((offer) => offer.id) } },
-        select: {
-          id: true,
-          name: true,
-          description: true,
-          priceCents: true,
-          currency: true,
-          available: true,
-          accessType: true,
-          instrument: true,
-        },
-      })
-    ).map((product) => ({
-      ...product,
-      priceCents: violinPriceCents(product.id, product.priceCents),
-    })),
-  }))
+  app.get('/api/products', async (request) => {
+    const { campaign } = z
+      .object({ campaign: z.literal(catalogUpdateOffer.code).optional() })
+      .parse(request.query)
+    const products = await service.db.product.findMany({
+      where: { id: { in: violinOffers.map((offer) => offer.id) } },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        priceCents: true,
+        currency: true,
+        available: true,
+        accessType: true,
+        instrument: true,
+      },
+    })
+    return {
+      checkoutEnabled: service.config.CHECKOUT_ENABLED,
+      products: products.map((product) => ({
+        ...product,
+        priceCents:
+          (campaign ? catalogUpdatePriceCents(product.id) : undefined) ??
+          violinPriceCents(product.id, product.priceCents),
+      })),
+    }
+  })
   app.post(
     '/api/checkout',
     { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
     async (request, reply) => {
-      const { productId, email, expectedPriceCents } = checkoutSchema.parse(request.body)
+      const { productId, email, expectedPriceCents, campaign } = checkoutSchema.parse(request.body)
       const key = uuidSchema.parse(request.headers['idempotency-key'])
       const token = tokenSchema.parse(request.headers['x-checkout-token'])
       return reply
         .code(201)
-        .send(await service.checkout(productId, key, token, email, expectedPriceCents))
+        .send(
+          await service.checkout(
+            productId,
+            key,
+            token,
+            email,
+            expectedPriceCents,
+            undefined,
+            campaign,
+          ),
+        )
     },
   )
   app.get('/api/orders/:id', async (request) => {

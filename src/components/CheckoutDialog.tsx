@@ -15,8 +15,13 @@ import {
   trustedCheckoutUrl,
   type ProductResponse,
 } from '../lib/api'
-import { formatBRL, violinOffers } from '../../shared/products'
-import { productCatalog } from '../lib/product-catalog'
+import {
+  catalogUpdateOffer,
+  catalogUpdatePriceCents,
+  formatBRL,
+  violinOffers,
+} from '../../shared/products'
+import { catalogUpdateProducts, productCatalog } from '../lib/product-catalog'
 import { continuePaymentInTab, reservePaymentTab } from '../lib/payment-tab'
 import { PaymentContinuation, type ReadyPayment } from './PaymentContinuation'
 import { localizedProductName } from '../lib/site-language'
@@ -26,11 +31,13 @@ export function CheckoutDialog({
   onClose,
   inline = false,
   onPlanChange,
+  campaign,
 }: {
   plan: string | null
   onClose?: () => void
   inline?: boolean
   onPlanChange?: (plan: string) => void
+  campaign?: typeof catalogUpdateOffer.code
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [email, setEmail] = useState('')
@@ -46,7 +53,10 @@ export function CheckoutDialog({
   const busy = useRef(false)
   const offer = violinOffers[plan === 'complete' ? 1 : 0]
   const productId = offer.id
-  const product = data?.products.find((p) => p.id === productId)
+  const products = campaign ? catalogUpdateProducts : productCatalog
+  const product = data?.products.find(
+    (p) => p.id === productId && (!campaign || p.priceCents === catalogUpdatePriceCents(productId)),
+  )
 
   useEffect(() => {
     if (!plan) {
@@ -56,13 +66,13 @@ export function CheckoutDialog({
     if (!inline) dialog.current?.showModal()
     setError('')
     setPayment(null)
-    const cached = productCatalog.peek()
+    const cached = products.peek()
     setData(cached)
     setLoading(!cached)
     setSlowLookup(false)
     let active = true
     const slowTimer = cached ? undefined : window.setTimeout(() => setSlowLookup(true), 5000)
-    productCatalog
+    products
       .load()
       .then((result) => {
         if (active) setData(result)
@@ -82,7 +92,7 @@ export function CheckoutDialog({
       active = false
       if (!inline) document.body.style.overflow = previous
     }
-  }, [inline, plan, retry])
+  }, [inline, plan, products, retry])
 
   async function purchase() {
     if (!product?.available || !data?.checkoutEnabled || !emailValid || busy.current || payment)
@@ -104,6 +114,7 @@ export function CheckoutDialog({
           productId: product.id,
           email: deliveryEmail,
           expectedPriceCents: product.priceCents,
+          campaign,
         }),
       })
       const url = trustedCheckoutUrl(result.checkoutUrl)
@@ -120,7 +131,7 @@ export function CheckoutDialog({
         )
       if (e instanceof ApiError && e.code === 'PRODUCT_PRICE_CHANGED') {
         try {
-          setData(await productCatalog.load({ refresh: true }))
+          setData(await products.load({ refresh: true }))
         } catch {
           setData(null)
         }

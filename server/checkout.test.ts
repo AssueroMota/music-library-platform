@@ -1658,6 +1658,50 @@ it('aplica a virada de preço no catálogo público mesmo com o valor antigo sal
   }
 })
 
+it.each([
+  ['library-violin-scores', 1000, 'SCORES'],
+  ['library-violin-playbacks', 2990, 'INSTRUMENT'],
+])(
+  'cobra e entrega o plano da oferta de novidades %s',
+  async (productId, priceCents, accessType) => {
+    const quoted = await app.inject({ url: '/api/products?campaign=novidades' })
+    expect(quoted.json().products).toContainEqual(
+      expect.objectContaining({ id: productId, priceCents }),
+    )
+    const key = randomUUID()
+    const request = {
+      method: 'POST' as const,
+      url: '/api/checkout',
+      headers: { 'idempotency-key': key, 'x-checkout-token': 'a'.repeat(64) },
+    }
+    const input = { productId, email: buyerEmail, expectedPriceCents: priceCents }
+    expect((await app.inject({ ...request, payload: input })).json().code).toBe(
+      'PRODUCT_PRICE_CHANGED',
+    )
+
+    const response = await app.inject({ ...request, payload: { ...input, campaign: 'novidades' } })
+    expect(response.statusCode).toBe(201)
+    const order = await db.order.findUniqueOrThrow({ where: { idempotencyKey: key } })
+    expect(order).toMatchObject({ productId, priceCents })
+    expect(providers.createOrder).toHaveBeenCalledWith(expect.objectContaining({ priceCents }))
+
+    vi.mocked(providers.getOrder).mockResolvedValue(remote(order))
+    await service.reconcile(order.providerOrderId!)
+    await service.runJobs()
+    const entitlement = await db.entitlement.findUniqueOrThrow({
+      where: { orderId: order.id },
+      include: { product: true },
+    })
+    expect(entitlement.product).toMatchObject({ id: productId, accessType, instrument: 'violin' })
+    expect(providers.sendConfirmation).toHaveBeenCalledWith(
+      buyerEmail,
+      expect.any(String),
+      expect.stringContaining('/biblioteca#'),
+      expect.any(String),
+    )
+  },
+)
+
 it('recusa total desatualizado sem criar pedido nem chamar o pagamento', async () => {
   const expected = violinPriceCents(violinLaunch.productId, 2790)
   const result = await app.inject({
