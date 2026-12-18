@@ -39,13 +39,6 @@ export function SalesHeader({
         <header className="sales-nav">
           <Logo light />
           <CatalogSearch />
-          <nav aria-label="Navegação principal">
-            <a href="#ocasioes">Ocasiões</a>
-            <a href="#material">Materiais</a>
-            <a href="#demonstracao">Demonstração</a>
-            <a href="#planos">Planos</a>
-            <a href="#perguntas">Dúvidas</a>
-          </nav>
           <div className="sales-nav-actions">
             <button className="nav-free" type="button" onClick={onFree}>
               Testar de graça ↗
@@ -54,7 +47,7 @@ export function SalesHeader({
               Escolher meu plano <ArrowDown size={14} />
             </a>
           </div>
-          <LanguageSwitch />
+          <LanguageSwitch showFlags />
         </header>
       </Container>
     </div>

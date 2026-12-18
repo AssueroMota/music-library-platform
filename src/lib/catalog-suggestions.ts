@@ -86,6 +86,14 @@ export function attachCatalogSuggestions(form: HTMLFormElement) {
   }
 
   hide()
+  if (document.activeElement === input) void update()
+  list.addEventListener(
+    'mousedown',
+    (event) => {
+      if (event.button === 0) event.preventDefault()
+    },
+    options,
+  )
   input.addEventListener('input', () => void update(), options)
   input.addEventListener(
     'focus',

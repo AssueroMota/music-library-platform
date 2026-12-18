@@ -27,11 +27,12 @@ it('mantém apenas dois cartões e oferece teste grátis pelo header, início e 
   )
   expect(container.querySelectorAll('.pricing-grid > article')).toHaveLength(2)
   expect(screen.queryByRole('article', { name: 'Plano Grátis' })).not.toBeInTheDocument()
-  expect(
-    within(screen.getByRole('navigation', { name: 'Navegação principal' })).queryByRole('link', {
-      name: /Já sou cliente/,
-    }),
-  ).not.toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Navegação principal' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/en')
+  expect(screen.getByRole('link', { name: 'Português (Brasil)' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
   for (const button of screen.getAllByRole('button', { name: /Testar.*graça/ }))
     await user.click(button)
   expect(onFree).toHaveBeenCalledTimes(3)
