@@ -29,7 +29,7 @@ export async function openSongPreview(
     (item) => item.id !== songId && catalogSongKey(item.title) === title,
   )
   const assets = await db.libraryAsset.findMany({
-    where: { instrument: 'violin', kind: { in: ['score', 'audio', 'video'] } },
+    where: { ownerId: null, instrument: 'violin', kind: { in: ['score', 'audio', 'video'] } },
     select: { title: true, songTitle: true, artist: true, kind: true, storageKey: true },
     orderBy: [{ title: 'asc' }, { id: 'asc' }],
   })

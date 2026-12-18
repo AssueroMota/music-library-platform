@@ -32,6 +32,7 @@ model User {
   libraryLink LibraryAccessLink?
   setlists CustomSetlist[]
   freeAccess LibraryFreeAccess?
+  privateLibraryAssets LibraryAsset[]
   @@map("users")
 }
 
@@ -141,6 +142,9 @@ model LibraryAsset {
   kind       String
   storageKey String @unique
   freeSample LibraryFreeSample?
+  ownerId   String? @db.Uuid
+  owner     User? @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@index([ownerId])
   @@index([instrument])
   @@map("library_assets")
 }

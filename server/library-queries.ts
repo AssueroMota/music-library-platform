@@ -33,16 +33,21 @@ function accessScope(userId: string, now: Date) {
 }
 
 // The asset alias is always defined by the static SQL below; only values are interpolated.
-const assetAccess = Prisma.sql`
-  EXISTS (
-    SELECT 1 FROM active_products p
-    WHERE p."accessType" = 'COMPLETE'
-      OR (p.instrument = a.instrument AND (
-        p."accessType" = 'INSTRUMENT' OR (p."accessType" = 'SCORES' AND a.kind = 'score')
-      ))
-  ) OR EXISTS (SELECT 1 FROM active_previews v WHERE v.instrument = a.instrument)
-    OR (EXISTS (SELECT 1 FROM active_free_access)
-      AND EXISTS (SELECT 1 FROM library_free_samples s WHERE s."assetId" = a.id))`
+function assetAccess(userId: string) {
+  return Prisma.sql`
+    CASE WHEN a."ownerId" IS NOT NULL THEN a."ownerId" = ${userId}::uuid
+    ELSE (
+      EXISTS (
+        SELECT 1 FROM active_products p
+        WHERE p."accessType" = 'COMPLETE'
+          OR (p.instrument = a.instrument AND (
+            p."accessType" = 'INSTRUMENT' OR (p."accessType" = 'SCORES' AND a.kind = 'score')
+          ))
+      ) OR EXISTS (SELECT 1 FROM active_previews v WHERE v.instrument = a.instrument)
+        OR (EXISTS (SELECT 1 FROM active_free_access)
+          AND EXISTS (SELECT 1 FROM library_free_samples s WHERE s."assetId" = a.id))
+    ) END`
+}
 
 export async function librarySnapshot(db: LibraryDb, userId: string) {
   const [snapshot] = await db.$queryRaw<LibrarySnapshot[]>(Prisma.sql`
@@ -57,7 +62,7 @@ export async function librarySnapshot(db: LibraryDb, userId: string) {
           'artist', a.artist, 'style', a.style, 'kind', a.kind,
           'instrument', a.instrument, 'storageKey', a."storageKey"
         ) ORDER BY a.title)
-        FROM library_assets a WHERE ${assetAccess}
+        FROM library_assets a WHERE ${assetAccess(userId)}
       ), '[]'::jsonb) AS assets,
       (
         SELECT jsonb_build_object('id', l.id, 'secretCiphertext', l."secretCiphertext")
@@ -70,7 +75,7 @@ export async function librarySnapshot(db: LibraryDb, userId: string) {
 export async function libraryAssetAccess(db: LibraryDb, userId: string, assetId: string) {
   const [asset] = await db.$queryRaw<{ storageKey: string; allowed: boolean }[]>(Prisma.sql`
     WITH ${accessScope(userId, new Date())}
-    SELECT a."storageKey", (${assetAccess}) AS allowed
+    SELECT a."storageKey", (${assetAccess(userId)}) AS allowed
     FROM library_assets a WHERE a.id = ${assetId}::uuid
   `)
   return asset
