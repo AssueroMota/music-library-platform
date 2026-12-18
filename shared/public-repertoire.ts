@@ -132,4 +132,10 @@ export const publicRepertoire: readonly (readonly [
   ['Meu Universo', 'PG', 'Gospel', false],
   ['River Flows In You', 'Yiruma', 'Clássicos & Trilhas', false],
   ['Young & Beautiful', 'Lana Del Rey', 'Trilha sonora', false],
+  ['Sublime', 'Fhop Music', 'Gospel', false],
+  ['Meu Prazer (Em Espírito, Em Verdade)', 'Bené Gomes', 'Gospel', false],
+  ['Gratitude', 'Brandon Lake', 'Gospel', false],
+  ['Marcha Nupcial', 'Felix Mendelssohn', 'Clássico', false],
+  ['Eu e Minha Casa', 'Juliany Souza e Léo Homello', 'Gospel', false],
+  ['Yellow (Bridgerton, instrumental)', 'Coldplay', 'Trilha sonora', false],
 ]
