@@ -40,6 +40,22 @@ export const guidedScores = [
   ['Yesterday', 'The Beatles', 'Pop internacional'],
   ['Carinhoso', 'Pixinguinha', 'MPB'],
   ['Sozinho', 'Caetano Veloso', 'MPB'],
+  ['O Lamento de Israel', 'Sérgio Lopes', 'Gospel'],
+  ['Coração Igual ao Teu', 'Diante do Trono', 'Gospel'],
+  ['Consolador', 'Damares', 'Gospel'],
+  ['Via Dolorosa', 'Fernanda Brum', 'Gospel'],
+  ['Firme nas Promessas', 'Harpa Cristã', 'Gospel'],
+  ['Porque Ele Vive (Orquestral)', 'Bill e Gloria Gaither', 'Gospel'],
+  ['Santo pra Sempre', 'Gabriel Guedes', 'Gospel'],
+  ['Tá Chorando Por Quê?', 'Amanda Wanessa', 'Gospel'],
+  ['Ele Me Ama', 'Gabriel Guedes', 'Gospel'],
+  ['Espírito Santo', 'Fernanda Brum', 'Gospel'],
+  ['Vitorioso És', 'Gabriel Guedes', 'Gospel'],
+  ['Preciso de Ti', 'Diante do Trono', 'Gospel'],
+  ['Faz Um Milagre Em Mim', 'Regis Danese', 'Gospel'],
+  ['Yeshua', 'Fernandinho e Heloisa Rosa', 'Gospel'],
+  ['Quando Eu Chorar', 'Bruna Karla', 'Gospel'],
+  ['Começo, Meio e Fim / Mais Perto Quero Estar', 'Julia Vitória e One Service Project', 'Gospel'],
 ] as const
 
 export const guidedScoreCount = guidedScores.length

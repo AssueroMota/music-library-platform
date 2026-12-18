@@ -153,7 +153,7 @@ it('encaminha a escolha correta de cada plano para o checkout', async () => {
   expect(screen.getByText('10 setlists prontos', { exact: true })).toBeInTheDocument()
   expect(screen.getByText('42 setlists prontos', { exact: true })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: '130 partituras' })).toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: '166 partituras+ Playbacks' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: '182 partituras+ Playbacks' })).toBeInTheDocument()
   expect(screen.getByText('12,90')).toBeInTheDocument()
   expect(
     screen.getByText(
