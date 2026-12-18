@@ -5,29 +5,29 @@ import { InfoDialog } from './InfoDialog'
 const update = englishSite
   ? {
       title: 'What’s new in Music Library',
-      text: 'Discover the latest updates to your library.',
+      text: 'The violin score catalog has been updated. See what’s available with your library access.',
       items: [
+        'Explore the updated catalog, including Autumn Leaves and My Way.',
         'Use the setlist calendar to plan events and organize your music for each performance.',
         'Add songs and find drafts more easily in the updated setlist editor.',
-        'Explore eight additions to the score catalog, including Autumn Leaves and My Way.',
         'Filter the repertoire and guided scores by band or artist.',
         'The Basic plan now includes 124 scores. The Complete plan includes 160, including 36 guided video scores.',
       ],
     }
   : {
       title: 'Novidades na Music Library',
-      text: 'Confira as últimas atualizações da biblioteca.',
+      text: 'O catálogo de partituras para violino foi atualizado. Confira o que está disponível no seu acesso.',
       items: [
+        'Explore o catálogo atualizado, com partituras como Autumn Leaves e My Way.',
         'Use o calendário de setlists para agendar eventos e organizar o repertório de cada apresentação.',
         'Adicione músicas e consulte seus rascunhos na tela atualizada de setlists.',
-        'Explore oito partituras adicionadas ao catálogo, incluindo Autumn Leaves e My Way.',
         'Filtre o repertório e as partituras guiadas por banda ou artista.',
         'O Básico reúne 124 partituras. O Completo reúne 160, incluindo 36 guiadas em vídeo.',
       ],
     }
 
 export function LibraryUpdates({ userId }: { userId: string }) {
-  const storageKey = `ml:library-updates:setlist-calendar:${userId}`
+  const storageKey = `ml:library-updates:catalog-dec-2026:${userId}`
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(storageKey) !== 'seen'
