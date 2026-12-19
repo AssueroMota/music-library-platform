@@ -1,79 +1,105 @@
 import { useEffect, useState } from 'react'
-import type { SetlistSong } from '../../shared/custom-setlists'
-import { setlistSongId } from '../../shared/custom-setlists'
 import { api, LIBRARY_REQUEST_TIMEOUT_MS } from '../lib/api'
-import { languageUrl, englishSite } from '../lib/site-language'
 import { InfoDialog } from './InfoDialog'
 
+export type ScoreAttachment = { id: string; title: string; format: 'pdf' | 'png' }
+
+type PreparedScore = { file: File; url: string }
+
+function filename(score: ScoreAttachment) {
+  return score.title.replace(/[\\/:*?"<>|]/g, '-') + '.' + score.format
+}
+
 export function ScoreShareDialog({
-  setlistId,
-  song,
+  title,
+  scores,
   token,
   onClose,
 }: {
-  setlistId: string
-  song: SetlistSong
+  title: string
+  scores: ScoreAttachment[]
   token: string
   onClose: () => void
 }) {
-  const songId = setlistSongId(song)
-  const [url, setUrl] = useState('')
+  const [prepared, setPrepared] = useState<PreparedScore[]>([])
   const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    api<{ token: string }>(
-      `/library/setlists/${setlistId}/score-share`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ songId }),
-        signal: controller.signal,
-      },
-      LIBRARY_REQUEST_TIMEOUT_MS,
+    const urls: string[] = []
+    Promise.all(
+      scores.map(async (score) => {
+        const { url } = await api<{ url: string }>(
+          `/library/assets/${score.id}/view?refresh=1`,
+          { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal },
+          LIBRARY_REQUEST_TIMEOUT_MS,
+        )
+        const response = await fetch(url, {
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(LIBRARY_REQUEST_TIMEOUT_MS),
+          ]),
+        })
+        if (!response.ok) throw new Error('Não foi possível carregar a partitura.')
+        const blob = await response.blob()
+        const type = score.format === 'pdf' ? 'application/pdf' : 'image/png'
+        return new File([blob], filename(score), { type })
+      }),
     )
-      .then(({ token: shareToken }) => {
+      .then((files) => {
         if (controller.signal.aborted) return
-        const link = new URL(languageUrl('/playlist', englishSite), window.location.origin)
-        link.hash = new URLSearchParams({ acesso: shareToken }).toString()
-        setUrl(link.href)
+        setPrepared(
+          files.map((file) => {
+            const url = URL.createObjectURL(file)
+            urls.push(url)
+            return { file, url }
+          }),
+        )
       })
-      .catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message)
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Não foi possível preparar a partitura.')
       })
-    return () => controller.abort()
-  }, [retry, setlistId, songId, token])
+    return () => {
+      controller.abort()
+      urls.forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [retry, scores, token])
 
-  async function copy() {
+  const shareData = { files: prepared.map(({ file }) => file) }
+  const canShare =
+    prepared.length > 0 && typeof navigator.share === 'function' && navigator.canShare?.(shareData)
+
+  async function share() {
+    setFeedback('')
     try {
-      await navigator.clipboard.writeText(url)
-      setFeedback('Link da partitura copiado.')
-    } catch {
-      setFeedback('Selecione o endereço e copie o link.')
+      await navigator.share(shareData)
+    } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === 'AbortError'))
+        setFeedback('Baixe a partitura abaixo para enviá-la como anexo.')
     }
   }
 
   return (
     <InfoDialog
-      info={{
-        title: song.title,
-        text: 'Este link abre apenas a partitura e fica disponível por 24 horas.',
-      }}
+      info={{ title, text: 'Compartilhe ou baixe o arquivo da partitura.' }}
       closeLabel="Fechar compartilhamento"
       confirmLabel="Fechar"
       onClose={onClose}
     >
-      {url ? (
+      {prepared.length ? (
         <div className="custom-score-share">
-          <label>
-            Link da partitura
-            <input value={url} readOnly onFocus={(event) => event.currentTarget.select()} />
-          </label>
-          <button className="button button-outline" type="button" onClick={() => void copy()}>
-            Copiar link
-          </button>
+          {canShare && (
+            <button className="button button-outline" type="button" onClick={() => void share()}>
+              Compartilhar arquivo
+            </button>
+          )}
+          {prepared.map(({ file, url }) => (
+            <a key={url} className="button button-outline" href={url} download={file.name}>
+              {prepared.length === 1 ? 'Baixar partitura' : `Baixar ${file.name}`}
+            </a>
+          ))}
           {feedback && <p role="status">{feedback}</p>}
         </div>
       ) : error ? (
@@ -91,7 +117,7 @@ export function ScoreShareDialog({
           </button>
         </>
       ) : (
-        <p role="status">Gerando link da partitura…</p>
+        <p role="status">Preparando arquivo da partitura…</p>
       )}
     </InfoDialog>
   )

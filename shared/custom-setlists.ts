@@ -54,7 +54,7 @@ export function setlistToday(now = new Date()) {
 }
 
 export function isSetlistExpired(
-  setlist: { type?: string; eventDate?: string | null },
+  setlist: Pick<CustomSetlist, 'type' | 'eventDate'>,
   today = setlistToday(),
 ) {
   return Boolean(

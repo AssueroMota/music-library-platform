@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { PrismaClient } from '@prisma/client'
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from 'vitest'
 import { catalog, violinOffers } from '../shared/products.js'
@@ -9,7 +9,7 @@ import type { Config } from './config.js'
 import type { Providers, RemoteOrder } from './providers.js'
 import { confirmationEmail, freeAccessEmail } from './email.js'
 import { personalLibraryLink } from './library-access.js'
-import { MAX_SETLIST_SONGS, setlistSongId } from '../shared/custom-setlists.js'
+import { MAX_SETLIST_SONGS } from '../shared/custom-setlists.js'
 import {
   createSetlistShareToken,
   createSnapshotShareToken,
@@ -201,69 +201,6 @@ it('libera uma única música por navegador mesmo com escolhas concorrentes', as
     playback: 'https://storage.example.test/inline',
   })
   expect(providers.signedView).toHaveBeenCalledWith('perfect.mp3')
-})
-
-it('compartilha só a partitura escolhida de um setlist da conta', async () => {
-  await db.user.create({ data: { id: userId, email: buyerEmail } })
-  const preview = await db.libraryPreviewAccess.create({
-    data: { userId, instrument: 'violin', expiresAt: new Date(Date.now() + 60000) },
-  })
-  const one = { title: 'Sublime', artist: 'Fhop Music', instrument: 'violin' }
-  const two = { title: 'Outra música', artist: '', instrument: 'violin' }
-  await db.libraryAsset.createMany({
-    data: [
-      { ...one, songTitle: one.title, kind: 'score', storageKey: 'sublime.pdf' },
-      { ...one, songTitle: one.title, kind: 'audio', storageKey: 'sublime.mp3' },
-      { ...one, songTitle: one.title, kind: 'video', storageKey: 'sublime.mp4' },
-      { ...two, songTitle: two.title, kind: 'score', storageKey: 'outra.pdf' },
-    ],
-  })
-  const list = await db.customSetlist.create({
-    data: { userId, title: 'Cerimônia', songs: [one, two] },
-  })
-  const issue = (songId: string, authorization = 'Bearer valid-test-session') =>
-    app.inject({
-      method: 'POST',
-      url: `/api/library/setlists/${list.id}/score-share`,
-      headers: { authorization },
-      payload: { songId },
-    })
-  expect((await issue(setlistSongId({ ...one, artist: 'Outra versão' }))).statusCode).toBe(404)
-  vi.mocked(providers.authenticate).mockResolvedValueOnce({
-    id: randomUUID(),
-    email: 'other@example.test',
-  })
-  expect((await issue(setlistSongId(one))).statusCode).toBe(404)
-  const issued = await issue(setlistSongId(one))
-  expect(issued.statusCode).toBe(200)
-  const { token } = issued.json()
-  const headers = { authorization: `Bearer ${token}` }
-  const shared = await app.inject({ url: '/api/shared-setlist', headers })
-  expect(shared.statusCode).toBe(200)
-  expect(shared.json()).toEqual({
-    title: 'Sublime',
-    scoreOnly: true,
-    tracks: [
-      { id: expect.any(String), title: 'Sublime', artist: 'Fhop Music', playback: null, scores: 1 },
-    ],
-  })
-  const track = shared.json().tracks[0].id
-  const otherTrack = createHash('sha256').update(setlistSongId(two)).digest('hex')
-  const route = '/api/shared-setlist/tracks/'
-  expect((await app.inject({ url: route + track + '/materials', headers })).json()).toEqual({
-    scores: [{ title: 'Sublime', format: 'pdf', url: 'https://storage.example.test/inline' }],
-    guided: null,
-  })
-  expect(providers.signedView).toHaveBeenCalledExactlyOnceWith('sublime.pdf')
-  expect((await app.inject({ url: route + track, headers })).statusCode).toBe(404)
-  expect((await app.inject({ url: route + otherTrack + '/materials', headers })).statusCode).toBe(
-    404,
-  )
-  await db.libraryPreviewAccess.update({
-    where: { id: preview.id },
-    data: { revokedAt: new Date() },
-  })
-  expect((await app.inject({ url: '/api/shared-setlist', headers })).statusCode).toBe(404)
 })
 
 it('compartilha apenas os áudios do setlist com um link válido e temporário', async () => {

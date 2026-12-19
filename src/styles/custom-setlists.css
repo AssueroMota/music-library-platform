@@ -385,16 +385,8 @@
   margin-inline-start: auto;
 }
 
-.custom-score-share label,
-.custom-score-share input {
-  display: block;
-  width: 100%;
-}
-
-.custom-score-share input {
-  min-width: 0;
-  margin: 6px 0 12px;
-  padding: 9px;
-  border: 1px solid #dfe6ec;
-  border-radius: 7px;
+.custom-score-share {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
 }

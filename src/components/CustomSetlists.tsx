@@ -31,14 +31,20 @@ import { localizedStyle } from '../lib/site-language'
 import { allInstruments } from '../data/content'
 import { LibrarySelect } from './LibrarySelect'
 import { StudyDialog } from './StudyDialog'
-import { ScoreShareDialog } from './ScoreShareDialog'
+import { ScoreShareDialog, type ScoreAttachment } from './ScoreShareDialog'
+import type { MemberAsset } from '../../shared/library'
 import { SetlistCalendarDatePicker } from './SetlistCalendarDatePicker'
 import '../styles/custom-setlists.css'
 
+type ScoreAsset = Pick<MemberAsset, 'id' | 'title' | 'kind' | 'format'>
 type AvailableSong = SetlistSong & {
   id: string
   style?: string
-  assets?: readonly { kind: string; format: string | null }[]
+  assets?: readonly ScoreAsset[]
+}
+
+function isScoreAttachment(asset: ScoreAsset): asset is ScoreAsset & ScoreAttachment {
+  return asset.kind === 'score' && (asset.format === 'pdf' || asset.format === 'png')
 }
 
 function songDescription(song: SetlistSong) {
@@ -100,7 +106,9 @@ export function CustomSetlists({
   const [songArtist, setSongArtist] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [shareSong, setShareSong] = useState<AvailableSong | null>(null)
+  const [shareScore, setShareScore] = useState<{ title: string; files: ScoreAttachment[] } | null>(
+    null,
+  )
   const [drag, setDrag] = useState<{
     pointerId: number
     from: number
@@ -813,6 +821,7 @@ export function CustomSetlists({
           >
             {active.songs.map((song, index) => {
               const current = available.get(setlistSongId(song))
+              const files = current?.assets?.filter(isScoreAttachment) ?? []
               return (
                 <li key={setlistSongId(song)}>
                   <span className="custom-song-number">{index + 1}</span>
@@ -830,22 +839,16 @@ export function CustomSetlists({
                       >
                         <FileMusic size={17} /> Abrir
                       </button>
-                      {!preview &&
-                        active.status !== 'draft' &&
-                        current.assets?.some(
-                          (asset) =>
-                            asset.kind === 'score' &&
-                            (asset.format === 'pdf' || asset.format === 'png'),
-                        ) && (
-                          <button
-                            type="button"
-                            className="repertoire-action"
-                            aria-label={`Compartilhar partitura de ${song.title}`}
-                            onClick={() => setShareSong(current)}
-                          >
-                            <Share2 size={17} /> Compartilhar
-                          </button>
-                        )}
+                      {!preview && active.status !== 'draft' && files.length > 0 && (
+                        <button
+                          type="button"
+                          className="repertoire-action"
+                          aria-label={`Compartilhar partitura de ${song.title}`}
+                          onClick={() => setShareScore({ title: song.title, files })}
+                        >
+                          <Share2 size={17} /> Compartilhar
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <span className="repertoire-unavailable">
@@ -856,12 +859,12 @@ export function CustomSetlists({
               )
             })}
           </ol>
-          {shareSong && (
+          {shareScore && (
             <ScoreShareDialog
-              setlistId={active.id}
-              song={shareSong}
+              title={shareScore.title}
+              scores={shareScore.files}
               token={token}
-              onClose={() => setShareSong(null)}
+              onClose={() => setShareScore(null)}
             />
           )}
         </>

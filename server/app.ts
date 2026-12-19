@@ -25,7 +25,7 @@ import { SignedViewCache } from './signed-view-cache.js'
 import { catalogUpdateOffer, catalogUpdatePriceCents, violinOffers } from '../shared/products.js'
 import { violinPriceCents } from '../shared/violin-launch.js'
 import { serializeSetlist, setlistNotFound, validateSetlist } from './custom-setlists.js'
-import { createScoreShare, sharedSetlist, shareUnavailable } from './setlist-share.js'
+import { sharedSetlist, shareUnavailable } from './setlist-share.js'
 import { openSongPreview } from './song-preview.js'
 
 export function createApp(service: CheckoutService, logging = true) {
@@ -400,27 +400,6 @@ export function createApp(service: CheckoutService, logging = true) {
     if (!result.count) throw setlistNotFound()
     return { deleted: true }
   })
-  app.post(
-    '/api/library/setlists/:id/score-share',
-    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
-    async (request, reply) => {
-      const user = await authenticate(request.headers.authorization)
-      await requireSetlists(user.id)
-      const { id } = z.object({ id: uuidSchema }).parse(request.params)
-      const { songId } = z
-        .object({ songId: z.string().min(1).max(4200) })
-        .strict()
-        .parse(request.body)
-      const result = await createScoreShare(
-        service.db,
-        user.id,
-        id,
-        songId,
-        service.config.EMAIL_LINK_ENCRYPTION_KEY,
-      )
-      return reply.header('Cache-Control', 'private, no-store').send(result)
-    },
-  )
   app.get('/api/shared-setlist', async (request) => {
     const playlist = await sharedSetlist(
       service.db,
@@ -430,7 +409,6 @@ export function createApp(service: CheckoutService, logging = true) {
     )
     return {
       title: playlist.title,
-      ...('scoreOnly' in playlist && playlist.scoreOnly ? { scoreOnly: true } : {}),
       tracks: playlist.tracks.map(({ id, title, artist, playback, scoreFiles, guidedFile }) => ({
         id,
         title,
