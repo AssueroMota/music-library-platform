@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
 export function InfoDialog({
@@ -6,11 +6,13 @@ export function InfoDialog({
   onClose,
   closeLabel = 'Fechar informações',
   confirmLabel = 'Entendi',
+  children,
 }: {
   info: { title: string; text: string; items?: readonly string[] } | null
   onClose: () => void
   closeLabel?: string
   confirmLabel?: string
+  children?: ReactNode
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -47,6 +49,7 @@ export function InfoDialog({
             ))}
           </ul>
         )}
+        {children}
         <button className="button button-gold" onClick={onClose}>
           {confirmLabel}
         </button>

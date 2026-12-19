@@ -365,6 +365,8 @@ export function SharedSetlistPage() {
             </button>
           )}
         </div>
+      ) : playlist?.scoreOnly && playlist.tracks[0] ? (
+        <TrackMaterials track={playlist.tracks[0]} guided={false} onGuidedChange={() => {}} />
       ) : playlist ? (
         <>
           {track && (

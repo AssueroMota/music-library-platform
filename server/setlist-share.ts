@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { PrismaClient } from '@prisma/client'
 import { z } from 'zod'
-import { setlistSongId } from '../shared/custom-setlists.js'
+import { isSetlistExpired, setlistSongId } from '../shared/custom-setlists.js'
+import { libraryFileFormat } from '../shared/library.js'
 import type { SetlistPlayback } from '../shared/setlist-share.js'
 import { serializeSetlist } from './custom-setlists.js'
 import { librarySnapshot } from './library-queries.js'
@@ -10,6 +11,7 @@ import { AppError, hashToken } from './security.js'
 
 const tokenPattern = /^([a-f0-9-]{36})\.(\d{10})\.([a-zA-Z0-9_-]{43})$/
 const snapshotTokenPattern = /^s2\.([a-f0-9-]{36})\.(\d{10})\.([a-zA-Z0-9_-]{43})$/
+const scoreTokenPattern = /^s3\.([a-f0-9-]{36})\.([a-f0-9]{64})\.(\d{10})\.([a-zA-Z0-9_-]{43})$/
 const referenceTracks = new Map<string, SetlistPlayback>([
   [
     setlistSongId({ title: 'I See The Light', artist: 'Disney Music', instrument: 'violin' }),
@@ -25,7 +27,7 @@ const referenceTracks = new Map<string, SetlistPlayback>([
   ],
 ])
 
-function signature(payload: string, key: string, version: 'v1' | 'v2' = 'v1') {
+function signature(payload: string, key: string, version: 'v1' | 'v2' | 'v3' = 'v1') {
   return createHmac('sha256', Buffer.from(key, 'hex'))
     .update(`music-library:setlist-share:${version}\0`)
     .update(payload)
@@ -83,6 +85,55 @@ export function shareUnavailable() {
   return new AppError(404, 'SETLIST_SHARE_UNAVAILABLE', 'Este link não está disponível ou expirou.')
 }
 
+async function loadSharedScore(
+  db: PrismaClient,
+  listId: string,
+  songHash: string,
+  ownerId?: string,
+) {
+  const record = await db.customSetlist.findFirst({
+    where: { id: listId, status: 'ready', userId: ownerId },
+  })
+  if (!record) throw shareUnavailable()
+  const list = serializeSetlist(record)
+  if (ownerId && isSetlistExpired(list)) throw shareUnavailable()
+  const song = list.songs.find((item) => hashToken(setlistSongId(item)) === songHash)
+  if (!song) throw shareUnavailable()
+  const identity = setlistSongId(song)
+  const { assets } = await librarySnapshot(db, record.userId)
+  const scoreFiles = assets.flatMap((asset) => {
+    if (
+      asset.kind !== 'score' ||
+      setlistSongId({
+        title: asset.songTitle || asset.title,
+        artist: asset.artist,
+        instrument: asset.instrument,
+      }) !== identity
+    )
+      return []
+    const format = libraryFileFormat(asset.storageKey)
+    return format === 'pdf' || format === 'png'
+      ? [{ title: asset.title, storageKey: asset.storageKey, format }]
+      : []
+  })
+  if (!scoreFiles.length) throw shareUnavailable()
+  return { song, scoreFiles }
+}
+
+export async function createScoreShare(
+  db: PrismaClient,
+  userId: string,
+  listId: string,
+  songId: string,
+  key: string,
+) {
+  const songHash = hashToken(songId)
+  await loadSharedScore(db, listId, songHash, userId)
+  const expiry = Math.floor(Date.now() / 1000) + 24 * 60 * 60
+  const payload = `${listId}.${songHash}.${expiry}`
+  return { token: `s3.${payload}.${signature(payload, key, 'v3')}` }
+}
+
 export async function sharedSetlist(
   db: PrismaClient,
   providers: Pick<Providers, 'signedView'>,
@@ -90,6 +141,32 @@ export async function sharedSetlist(
   key: string,
 ) {
   const token = header?.startsWith('Bearer ') ? header.slice(7) : ''
+  const scoreMatch = scoreTokenPattern.exec(token)
+  if (scoreMatch) {
+    const [, id, songHash, seconds, provided] = scoreMatch
+    const expected = signature(`${id}.${songHash}.${seconds}`, key, 'v3')
+    if (
+      !timingSafeEqual(Buffer.from(expected), Buffer.from(provided)) ||
+      Number(seconds) * 1000 <= Date.now()
+    )
+      throw shareUnavailable()
+    const { song, scoreFiles } = await loadSharedScore(db, id, songHash)
+    return {
+      title: song.title,
+      scoreOnly: true as const,
+      tracks: [
+        {
+          id: songHash,
+          title: song.title,
+          artist: song.artist,
+          playback: null,
+          storageKey: undefined,
+          scoreFiles,
+          guidedFile: null,
+        },
+      ],
+    }
+  }
   const snapshotMatch = snapshotTokenPattern.exec(token)
   const match = snapshotMatch ?? tokenPattern.exec(token)
   if (!match) throw shareUnavailable()

@@ -3,6 +3,7 @@ export type SetlistPlayback =
 
 export interface SharedSetlist {
   title: string
+  scoreOnly?: true
   tracks: {
     id: string
     title: string

@@ -9,6 +9,7 @@ import {
   ListMusic,
   Pencil,
   Plus,
+  Share2,
   Trash2,
   X,
 } from 'lucide-react'
@@ -30,10 +31,15 @@ import { localizedStyle } from '../lib/site-language'
 import { allInstruments } from '../data/content'
 import { LibrarySelect } from './LibrarySelect'
 import { StudyDialog } from './StudyDialog'
+import { ScoreShareDialog } from './ScoreShareDialog'
 import { SetlistCalendarDatePicker } from './SetlistCalendarDatePicker'
 import '../styles/custom-setlists.css'
 
-type AvailableSong = SetlistSong & { id: string; style?: string }
+type AvailableSong = SetlistSong & {
+  id: string
+  style?: string
+  assets?: readonly { kind: string; format: string | null }[]
+}
 
 function songDescription(song: SetlistSong) {
   return [
@@ -94,6 +100,7 @@ export function CustomSetlists({
   const [songArtist, setSongArtist] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [shareSong, setShareSong] = useState<AvailableSong | null>(null)
   const [drag, setDrag] = useState<{
     pointerId: number
     from: number
@@ -814,13 +821,32 @@ export function CustomSetlists({
                     <small>{songDescription(song)}</small>
                   </span>
                   {current && !expired ? (
-                    <button
-                      className="repertoire-action"
-                      aria-label={`Abrir materiais de ${song.title}`}
-                      onClick={() => onOpenSong(current.id)}
-                    >
-                      <FileMusic size={17} /> Abrir
-                    </button>
+                    <div className="custom-saved-song-actions">
+                      <button
+                        type="button"
+                        className="repertoire-action"
+                        aria-label={`Abrir materiais de ${song.title}`}
+                        onClick={() => onOpenSong(current.id)}
+                      >
+                        <FileMusic size={17} /> Abrir
+                      </button>
+                      {!preview &&
+                        active.status !== 'draft' &&
+                        current.assets?.some(
+                          (asset) =>
+                            asset.kind === 'score' &&
+                            (asset.format === 'pdf' || asset.format === 'png'),
+                        ) && (
+                          <button
+                            type="button"
+                            className="repertoire-action"
+                            aria-label={`Compartilhar partitura de ${song.title}`}
+                            onClick={() => setShareSong(current)}
+                          >
+                            <Share2 size={17} /> Compartilhar
+                          </button>
+                        )}
+                    </div>
                   ) : (
                     <span className="repertoire-unavailable">
                       {expired ? 'Evento encerrado' : 'Indisponível no seu acesso'}
@@ -830,6 +856,14 @@ export function CustomSetlists({
               )
             })}
           </ol>
+          {shareSong && (
+            <ScoreShareDialog
+              setlistId={active.id}
+              song={shareSong}
+              token={token}
+              onClose={() => setShareSong(null)}
+            />
+          )}
         </>
       ) : (
         !loading &&
